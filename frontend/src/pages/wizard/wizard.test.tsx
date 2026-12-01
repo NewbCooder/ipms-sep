@@ -54,7 +54,7 @@ describe("Step 1: Idea", () => {
       },
     });
     // Continues to step 2 of the new invention.
-    expect(await screen.findByText("Linked contributions (TDocs)")).toBeInTheDocument();
+    expect(await screen.findByText("Contributions resulting from this disclosure")).toBeInTheDocument();
   });
 
   it("uploads documents with the chosen type", async () => {
@@ -70,6 +70,32 @@ describe("Step 1: Idea", () => {
     const sent = writes.find((w) => w.path === "/api/inventions/1/attachments")!.body as FormData;
     expect((sent.get("file") as File).name).toBe("dummy.pdf");
     expect(sent.get("kind")).toBe("claim_chart");
+  });
+});
+
+describe("Step 2: Contributions", () => {
+  it("adds a TDoc by typing its number", async () => {
+    const { writes } = mockBackend({
+      "POST /api/inventions/1/contributions": { ...detail.contributions[0], id: 41, tdoc_number: "R2-2409999" },
+    });
+    renderApp("/inventions/1/edit/2");
+    await userEvent.type(await screen.findByLabelText("TDoc number"), " R2-2409999 ");
+    await userEvent.click(screen.getByRole("button", { name: "Add TDoc" }));
+
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        method: "POST",
+        path: "/api/inventions/1/contributions",
+        body: { tdoc_number: "R2-2409999" },
+      }),
+    );
+    expect(screen.getByLabelText("TDoc number")).toHaveValue("");
+  });
+
+  it("keeps the Add button disabled until a number is typed", async () => {
+    mockBackend();
+    renderApp("/inventions/1/edit/2");
+    expect(await screen.findByRole("button", { name: "Add TDoc" })).toBeDisabled();
   });
 });
 

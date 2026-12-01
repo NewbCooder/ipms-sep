@@ -1,15 +1,102 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { apiSend } from "../../api/client";
 import { useApiMutation, useChangeRequests, useContributions, useReleases } from "../../api/hooks";
 import type { ChangeRequest, Contribution, InventionDetail } from "../../api/types";
 import { Button, ErrorText, Field, Select, TextInput, orNull } from "../../components/form";
 import { Badge, Card, Empty } from "../../components/ui";
 
-type Send = (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
+type Send = (method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) => Promise<unknown>;
 
-function useSend() {
-  return useApiMutation((op: { method: "POST" | "PUT" | "DELETE"; path: string; body?: unknown }) =>
-    apiSend<unknown>(op.method, op.path, op.body),
+/** Type a TDoc number: it is linked if it already exists, otherwise created. */
+function AddTdocBox({ inv, send, busy }: { inv: InventionDetail; send: Send; busy: boolean }) {
+  const [number, setNumber] = useState("");
+  const known = useContributions("");
+  const linked = new Set(inv.contributions.map((c) => c.tdoc_number.toUpperCase()));
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const value = number.trim();
+    if (!value) return;
+    void send("POST", `/api/inventions/${inv.id}/contributions`, { tdoc_number: value }).then(
+      () => setNumber(""),
+      () => undefined,
+    );
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+      <Field
+        label="TDoc number"
+        htmlFor="tdoc-number"
+        hint="A contribution that resulted from this disclosure. Existing TDocs are linked; new ones are created."
+        className="min-w-64 flex-1"
+      >
+        <TextInput
+          id="tdoc-number"
+          value={number}
+          onChange={(e) => setNumber(e.target.value)}
+          placeholder="e.g. R2-2401234"
+          className="font-mono"
+          list="known-tdocs"
+          maxLength={30}
+          autoComplete="off"
+        />
+        <datalist id="known-tdocs">
+          {(known.data ?? [])
+            .filter((c) => !linked.has(c.tdoc_number.toUpperCase()))
+            .map((c) => (
+              <option key={c.id} value={c.tdoc_number}>
+                {c.title ?? ""}
+              </option>
+            ))}
+        </datalist>
+      </Field>
+      <Button type="submit" variant="primary" disabled={!number.trim() || busy} className="mb-5">
+        Add TDoc
+      </Button>
+    </form>
+  );
+}
+
+function DetailsForm({ c, send, onDone }: { c: Contribution; send: Send; onDone: () => void }) {
+  const [form, setForm] = useState({
+    title: c.title ?? "",
+    working_group: c.working_group ?? "",
+    meeting: c.meeting ?? "",
+    status: c.status ?? "",
+  });
+  const id = `tdoc-${c.id}`;
+  const save = () =>
+    void send("PATCH", `/api/contributions/${c.id}`, {
+      title: orNull(form.title),
+      working_group: orNull(form.working_group),
+      meeting: orNull(form.meeting),
+      status: orNull(form.status),
+    }).then(onDone, () => undefined);
+
+  return (
+    <div className="grid items-end gap-2 rounded-md bg-neutral-50 p-3 sm:grid-cols-5">
+      <Field label="Title" htmlFor={`${id}-title`} className="sm:col-span-2">
+        <TextInput id={`${id}-title`} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+      </Field>
+      <Field label="Working group" htmlFor={`${id}-wg`}>
+        <TextInput id={`${id}-wg`} value={form.working_group} placeholder="RAN2"
+          onChange={(e) => setForm({ ...form, working_group: e.target.value })} />
+      </Field>
+      <Field label="Meeting" htmlFor={`${id}-meeting`}>
+        <TextInput id={`${id}-meeting`} value={form.meeting} onChange={(e) => setForm({ ...form, meeting: e.target.value })} />
+      </Field>
+      <Field label="Status" htmlFor={`${id}-status`}>
+        <TextInput id={`${id}-status`} value={form.status} placeholder="agreed, noted…"
+          onChange={(e) => setForm({ ...form, status: e.target.value })} />
+      </Field>
+      <div className="flex gap-2 sm:col-span-5 sm:justify-end">
+        <Button variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button onClick={save}>Save details</Button>
+      </div>
+    </div>
   );
 }
 
@@ -65,6 +152,7 @@ function LinkedContribution({ inv, c, send }: { inv: InventionDetail; c: Contrib
   const crs = useChangeRequests();
   const [pick, setPick] = useState("");
   const [showNew, setShowNew] = useState(false);
+  const [editing, setEditing] = useState(false);
   const linked = new Set(c.change_request_ids);
   const available = (crs.data ?? []).filter((cr) => !linked.has(cr.id));
 
@@ -73,15 +161,28 @@ function LinkedContribution({ inv, c, send }: { inv: InventionDetail; c: Contrib
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <span className="font-mono text-sm font-medium">{c.tdoc_number}</span>
-          <span className="ml-2 text-sm">{c.title}</span>
+          {c.title && <span className="ml-2 text-sm">{c.title}</span>}
           <div className="text-xs text-neutral-500">
-            {[c.working_group, c.meeting, c.status].filter(Boolean).join(" · ") || "—"}
+            {[c.working_group, c.meeting, c.status].filter(Boolean).join(" · ") || "No details yet"}
           </div>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => void send("DELETE", `/api/inventions/${inv.id}/contributions/${c.id}`).catch(() => undefined)}>
-          Unlink TDoc
-        </Button>
+        <div className="flex gap-1">
+          {!editing && (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+              Edit details
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void send("DELETE", `/api/inventions/${inv.id}/contributions/${c.id}`).catch(() => undefined)}
+          >
+            Unlink
+          </Button>
+        </div>
       </div>
+
+      {editing && <DetailsForm c={c} send={send} onDone={() => setEditing(false)} />}
 
       <div>
         <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">Change requests</h4>
@@ -93,7 +194,9 @@ function LinkedContribution({ inv, c, send }: { inv: InventionDetail; c: Contrib
                 <button
                   type="button"
                   aria-label={`Unlink CR${cr.cr_number}`}
-                  onClick={() => void send("DELETE", `/api/contributions/${c.id}/change-requests/${cr.id}`).catch(() => undefined)}
+                  onClick={() =>
+                    void send("DELETE", `/api/contributions/${c.id}/change-requests/${cr.id}`).catch(() => undefined)
+                  }
                   className="ml-1 text-neutral-400 hover:text-red-700"
                 >
                   ×
@@ -138,32 +241,16 @@ function LinkedContribution({ inv, c, send }: { inv: InventionDetail; c: Contrib
 }
 
 export function StandardizationStep({ inv }: { inv: InventionDetail }) {
-  const mutation = useSend();
+  const mutation = useApiMutation((op: { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown }) =>
+    apiSend<unknown>(op.method, op.path, op.body),
+  );
   const send: Send = (method, path, body) => mutation.mutateAsync({ method, path, body });
 
-  const [q, setQ] = useState("");
-  const search = useContributions(q.trim());
-  const linkedIds = new Set(inv.contributions.map((c) => c.id));
-  const results = (search.data ?? []).filter((c) => !linkedIds.has(c.id)).slice(0, 8);
-
-  const emptyTdoc = { tdoc_number: "", title: "", working_group: "", meeting: "", status: "" };
-  const [tdoc, setTdoc] = useState(emptyTdoc);
-  const createTdoc = async () => {
-    const created = (await send("POST", "/api/contributions", {
-      tdoc_number: tdoc.tdoc_number.trim(),
-      title: tdoc.title.trim(),
-      working_group: orNull(tdoc.working_group),
-      meeting: orNull(tdoc.meeting),
-      status: orNull(tdoc.status),
-    })) as Contribution;
-    await send("PUT", `/api/inventions/${inv.id}/contributions/${created.id}`);
-    setTdoc(emptyTdoc);
-  };
-
   return (
-    <>
-      <ErrorText error={mutation.error} />
-      <Card title="Linked contributions (TDocs)">
+    <Card title="Contributions resulting from this disclosure">
+      <div className="space-y-4">
+        <AddTdocBox inv={inv} send={send} busy={mutation.isPending} />
+        <ErrorText error={mutation.error} />
         {inv.contributions.length ? (
           <ul className="space-y-3">
             {inv.contributions.map((c) => (
@@ -171,67 +258,9 @@ export function StandardizationStep({ inv }: { inv: InventionDetail }) {
             ))}
           </ul>
         ) : (
-          <Empty>No TDocs linked yet. Link an existing one or create a new one below.</Empty>
+          <Empty>No TDocs yet. Type a TDoc number above to add one.</Empty>
         )}
-      </Card>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Link an existing TDoc">
-          <div className="space-y-3">
-            <Field label="Search by TDoc number or title" htmlFor="tdoc-search">
-              <TextInput id="tdoc-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="R2-…" />
-            </Field>
-            {results.length ? (
-              <ul className="divide-y divide-neutral-100 rounded-md border border-neutral-200">
-                {results.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="text-sm">
-                      <span className="font-mono font-medium">{c.tdoc_number}</span> {c.title}
-                    </span>
-                    <Button size="sm" onClick={() => void send("PUT", `/api/inventions/${inv.id}/contributions/${c.id}`).catch(() => undefined)}>
-                      Link
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>{search.isPending ? "Searching…" : "No other TDocs found."}</Empty>
-            )}
-          </div>
-        </Card>
-
-        <Card title="Create a new TDoc">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="TDoc number" htmlFor="tdoc-number" required>
-              <TextInput id="tdoc-number" value={tdoc.tdoc_number} placeholder="R2-…" className="font-mono"
-                onChange={(e) => setTdoc({ ...tdoc, tdoc_number: e.target.value })} />
-            </Field>
-            <Field label="Working group" htmlFor="tdoc-wg">
-              <TextInput id="tdoc-wg" value={tdoc.working_group} placeholder="RAN2"
-                onChange={(e) => setTdoc({ ...tdoc, working_group: e.target.value })} />
-            </Field>
-            <Field label="Title" htmlFor="tdoc-title" required className="sm:col-span-2">
-              <TextInput id="tdoc-title" value={tdoc.title} onChange={(e) => setTdoc({ ...tdoc, title: e.target.value })} />
-            </Field>
-            <Field label="Meeting" htmlFor="tdoc-meeting">
-              <TextInput id="tdoc-meeting" value={tdoc.meeting} onChange={(e) => setTdoc({ ...tdoc, meeting: e.target.value })} />
-            </Field>
-            <Field label="Status" htmlFor="tdoc-status">
-              <TextInput id="tdoc-status" value={tdoc.status} placeholder="agreed, noted…"
-                onChange={(e) => setTdoc({ ...tdoc, status: e.target.value })} />
-            </Field>
-            <div className="sm:col-span-2">
-              <Button
-                variant="primary"
-                disabled={!tdoc.tdoc_number.trim() || !tdoc.title.trim() || mutation.isPending}
-                onClick={() => void createTdoc().catch(() => undefined)}
-              >
-                Create & link TDoc
-              </Button>
-            </div>
-          </div>
-        </Card>
       </div>
-    </>
+    </Card>
   );
 }

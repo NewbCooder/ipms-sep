@@ -110,7 +110,7 @@ export interface ChangeRequestBrief {
 export interface Contribution {
   id: number;
   tdoc_number: string;
-  title: string;
+  title: string | null;
   working_group: string | null;
   meeting: string | null;
   status: string | null;
