@@ -83,6 +83,14 @@ ETSIDeclaration fields: declaration number, date, FRAND commitment
 ## Audit
 - Owner/assignee per record. Audit log: who changed what, when.
 
+## Status
+- Module 1 (backend foundation) done: models, migrations, release list,
+  mock CorpIPLink, audit log, CRUD API, dummy seed, tests. See backend/README.md.
+- Owner/assignee live on Invention, Contribution and ChangeRequest; records
+  under an Invention (families, mappings, declarations) inherit its owner.
+- No real login yet: the X-User header stands in for the user.
+- Next: portfolio/list view (frontend).
+
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.
 - Small sessions, one module at a time. Review every diff. Commit often.
