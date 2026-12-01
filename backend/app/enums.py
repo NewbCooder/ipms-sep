@@ -62,3 +62,4 @@ class AuditAction(StrEnum):
     DELETE = "delete"
     LINK = "link"
     UNLINK = "unlink"
+    EXPORT = "export"

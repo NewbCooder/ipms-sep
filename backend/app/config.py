@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     attachments_dir: str = "./storage/attachments"
     max_attachment_mb: int = 25
 
+    # Address users open the tool at (e.g. https://ipms-sep.example). When set, file names
+    # in Excel exports become download links. Leave empty until there is a shared server.
+    public_base_url: str | None = None
+
     # Origins allowed to call the API from a browser (the React dev server).
     cors_origins: list[str] = ["http://localhost:5173"]
 
