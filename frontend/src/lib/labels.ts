@@ -1,4 +1,5 @@
 import type {
+  AttachmentKind,
   AuditAction,
   CandidateSEP,
   DeclarationScope,
@@ -65,6 +66,19 @@ export const ENTITY_LABELS: Record<string, string> = {
   Contribution: "Contribution",
   ChangeRequest: "Change request",
 };
+
+export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
+  disclosure: "Disclosure",
+  claim_chart: "Claim chart",
+  declaration: "Declaration",
+  other: "Other",
+};
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export const DECISION_STATUSES = Object.keys(DECISION_STATUS_LABELS) as DecisionStatus[];
 export const CANDIDATE_SEP_VALUES = Object.keys(CANDIDATE_SEP_LABELS) as CandidateSEP[];

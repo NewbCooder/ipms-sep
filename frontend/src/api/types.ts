@@ -14,6 +14,36 @@ export type FamilyNumberKind = "publication" | "grant" | "national_phase";
 export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn";
 export type IRNSource = "manual" | "synced";
 export type AuditAction = "create" | "update" | "delete" | "link" | "unlink";
+export type AttachmentKind = "disclosure" | "claim_chart" | "declaration" | "other";
+
+export interface Attachment {
+  id: number;
+  kind: AttachmentKind;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  note: string | null;
+  uploaded_by_id: number | null;
+  created_at: string;
+}
+
+export interface InventionRef {
+  id: number;
+  irn_display: string;
+  title: string;
+}
+
+export interface ChangeRequest {
+  id: number;
+  cr_number: string;
+  spec_number: string;
+  release: Release | null;
+  title: string | null;
+  status: string | null;
+  owner_id: number | null;
+  assignee_id: number | null;
+  contribution_ids: number[];
+}
 
 export interface User {
   id: number;
@@ -99,6 +129,7 @@ export interface ReleaseMapping {
   ts_version: string | null;
   clause: string | null;
   claim_chart_ref: string | null;
+  claim_chart_attachment_id: number | null;
   assessment_notes: string | null;
   change_request_id: number | null;
   change_request: ChangeRequestBrief | null;
@@ -112,6 +143,7 @@ export interface ETSIDeclaration {
   scope: DeclarationScope;
   relevant_specs: string[];
   documents: string[];
+  attachment_ids: number[];
 }
 
 export interface Mismatch {
@@ -126,6 +158,12 @@ export interface Mismatch {
 
 export interface InventionDetail extends InventionSummary {
   description: string | null;
+  related_to_existing: boolean;
+  related_disclosure_number: string | null;
+  what_is_new: string | null;
+  related_invention: InventionRef | null;
+  later_disclosures: InventionRef[];
+  attachments: Attachment[];
   families: PatentFamily[];
   contributions: Contribution[];
   release_mappings: ReleaseMapping[];

@@ -23,15 +23,33 @@ export class ApiError extends Error {
 
 export const UNREACHABLE_MESSAGE = "Could not reach the backend. Is it running on port 8000?";
 
-export async function apiGet<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-  const url = new URL(path, window.location.origin);
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== "") url.searchParams.set(key, value);
+interface ValidationItem {
+  loc?: (string | number)[];
+  msg?: string;
+}
+
+/** Turn FastAPI's error body into one readable sentence. */
+function errorMessage(body: unknown): string | undefined {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return (detail as ValidationItem[])
+      .map((d) => {
+        const field = d.loc?.filter((p) => p !== "body").at(-1);
+        return field ? `${String(field).replace(/_/g, " ")}: ${d.msg}` : d.msg;
+      })
+      .join("; ");
   }
+  return undefined;
+}
+
+async function request<T>(method: string, url: URL, body?: BodyInit, json = false): Promise<T> {
+  const headers: Record<string, string> = { "X-User": getApiUser(), Accept: "application/json" };
+  if (json) headers["Content-Type"] = "application/json";
 
   let response: Response;
   try {
-    response = await fetch(url, { headers: { "X-User": getApiUser(), Accept: "application/json" } });
+    response = await fetch(url, { method, headers, body });
   } catch {
     throw new ApiError(0, UNREACHABLE_MESSAGE);
   }
@@ -39,13 +57,37 @@ export async function apiGet<T>(path: string, params: Record<string, string> = {
   if (!response.ok) {
     let detail: string | undefined;
     try {
-      const body = await response.json();
-      if (typeof body?.detail === "string") detail = body.detail;
+      detail = errorMessage(await response.json());
     } catch {
       // Not JSON: usually the dev proxy reporting that the backend is down.
     }
     if (!detail && response.status >= 500) detail = UNREACHABLE_MESSAGE;
     throw new ApiError(response.status, detail ?? response.statusText);
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+function toUrl(path: string, params: Record<string, string> = {}): URL {
+  const url = new URL(path, window.location.origin);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== "") url.searchParams.set(key, value);
+  }
+  return url;
+}
+
+export function apiGet<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+  return request<T>("GET", toUrl(path, params));
+}
+
+export function apiSend<T = void>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  return request<T>(method, toUrl(path), body === undefined ? undefined : JSON.stringify(body), body !== undefined);
+}
+
+export function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  return request<T>("POST", toUrl(path), form);
+}
+
+export function downloadUrl(attachmentId: number): string {
+  return `/api/attachments/${attachmentId}/download`;
 }

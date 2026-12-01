@@ -1,6 +1,35 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet } from "./client";
-import type { AuditEntry, InventionDetail, InventionSummary, Release, User } from "./types";
+import type {
+  AuditEntry,
+  ChangeRequest,
+  Contribution,
+  InventionDetail,
+  InventionSummary,
+  Release,
+  User,
+} from "./types";
+
+/** Any write. On success every cached query is refreshed, so all screens stay in step. */
+export function useApiMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+export function useContributions(q: string) {
+  return useQuery({
+    queryKey: ["contributions", q],
+    queryFn: () => apiGet<Contribution[]>("/api/contributions", { q }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useChangeRequests() {
+  return useQuery({ queryKey: ["change-requests"], queryFn: () => apiGet<ChangeRequest[]>("/api/change-requests") });
+}
 
 export function useReleases() {
   return useQuery({
