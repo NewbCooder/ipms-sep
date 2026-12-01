@@ -1,15 +1,17 @@
 """Inventions and everything that hangs off them: families, patents, numbers,
 release mappings, ETSI declarations, contribution links and the corporate check."""
 
-from fastapi import APIRouter, HTTPException, Query, Response
-from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import selectinload
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func, select
 
 from .. import schemas as s
 from ..corpip import get_corp_ip_link
 from ..corpip.sync import check_invention
 from ..deps import DB, CurrentUser, apply_update, get_or_404
-from ..enums import CandidateSEP, DecisionStatus, IRNSource
+from ..enums import IRNSource
+from ..queries import PortfolioFilters, portfolio_query
 from ..models import (
     Attachment,
     AuditLog,
@@ -33,48 +35,9 @@ router = APIRouter(prefix="/api", tags=["inventions"])
 
 
 @router.get("/inventions", response_model=list[s.InventionSummary])
-def list_inventions(
-    db: DB,
-    decision_status: DecisionStatus | None = None,
-    release: str | None = None,
-    candidate_sep: CandidateSEP | None = None,
-    declared: bool | None = None,
-    owner_id: int | None = None,
-    assignee_id: int | None = None,
-    q: str | None = None,
-):
-    """Portfolio view. `release` and `candidate_sep` together must match the same mapping."""
-    stmt = (
-        select(Invention)
-        .options(
-            selectinload(Invention.release_mappings).selectinload(ReleaseMapping.release),
-            selectinload(Invention.etsi_declarations),
-            selectinload(Invention.mismatches),
-        )
-        .order_by(Invention.id)
-    )
-    if decision_status:
-        stmt = stmt.where(Invention.decision_status == decision_status)
-    if owner_id is not None:
-        stmt = stmt.where(Invention.owner_id == owner_id)
-    if assignee_id is not None:
-        stmt = stmt.where(Invention.assignee_id == assignee_id)
-
-    mapping_conds = []
-    if release:
-        mapping_conds.append(ReleaseMapping.release.has(Release.code == release))
-    if candidate_sep:
-        mapping_conds.append(ReleaseMapping.candidate_sep == candidate_sep)
-    if mapping_conds:
-        stmt = stmt.where(Invention.release_mappings.any(and_(*mapping_conds)))
-
-    if declared is not None:
-        has_decl = Invention.etsi_declarations.any()
-        stmt = stmt.where(has_decl if declared else ~has_decl)
-    if q:
-        like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Invention.title.ilike(like), Invention.irn_value.ilike(like)))
-    return db.scalars(stmt).all()
+def list_inventions(db: DB, filters: Annotated[PortfolioFilters, Depends()]):
+    """Portfolio view."""
+    return db.scalars(portfolio_query(filters)).all()
 
 
 @router.post("/inventions", response_model=s.InventionDetail, status_code=201)
@@ -223,6 +186,23 @@ def delete_family_number(number_id: int, db: DB):
 
 
 # --- Contribution links -------------------------------------------------------
+
+
+@router.post("/inventions/{invention_id}/contributions", response_model=s.ContributionOut)
+def add_contribution_by_number(invention_id: int, body: s.AddContributionByNumber, db: DB, user: CurrentUser):
+    """Type a TDoc number: links the TDoc if it exists (any letter case), otherwise creates it."""
+    inv = get_or_404(db, Invention, invention_id)
+    number = body.tdoc_number.strip()
+    if not number:
+        raise HTTPException(status_code=422, detail="Enter a TDoc number.")
+    contribution = db.scalar(select(Contribution).where(func.upper(Contribution.tdoc_number) == number.upper()))
+    if contribution is None:
+        contribution = Contribution(tdoc_number=number, owner_id=user.id)
+        db.add(contribution)
+    if contribution not in inv.contributions:
+        inv.contributions.append(contribution)
+    db.commit()
+    return contribution
 
 
 @router.put("/inventions/{invention_id}/contributions/{contribution_id}", status_code=204)

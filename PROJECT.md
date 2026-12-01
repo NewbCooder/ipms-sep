@@ -84,11 +84,22 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
 - 4-step wizard (Idea / Standardization / SEP Assessment / ETSI
   Reporting) for data entry.
 
+## Terms (as used by the WCT team)
+- Standardization: whether the IP's claims map to the technical
+  specification (TS number, version, clause, Full/Partial, claim chart).
+- Contributions: which 3GPP contributions (TDocs) resulted from the
+  technical disclosure. Entered by typing the TDoc number in a text box;
+  title and other details are optional.
+
 ## Excel export
 - Keyed by Internal Reference Number.
 - Multi-sheet workbook: Inventions, Standardization, Release
   Assessments, ETSI Declarations, Contributions — every sheet repeats
-  the Internal Reference Number as the first column.
+  the Internal Reference Number as the first column. Also: About (first
+  sheet: who/when/filters/counts) and Patent Families (one row per
+  jurisdiction).
+- Exports are recorded in the audit log. User text is written as plain
+  text (no formula execution).
 - Plus one flattened summary sheet at one-row-per-release grain.
 - Attachments exported as filenames/links, not embedded.
 - Support single-record export (one Internal Reference Number) and

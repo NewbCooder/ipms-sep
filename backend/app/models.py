@@ -236,7 +236,7 @@ class Contribution(TimestampMixin, OwnershipMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tdoc_number: Mapped[str] = mapped_column(String(30), unique=True)
-    title: Mapped[str] = mapped_column(String(300))
+    title: Mapped[str | None] = mapped_column(String(300))  # optional: the number alone is enough
     working_group: Mapped[str | None] = mapped_column(String(20))
     meeting: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str | None] = mapped_column(String(30))

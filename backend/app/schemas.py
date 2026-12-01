@@ -122,7 +122,7 @@ class FamilyOut(ORM):
 
 class ContributionIn(BaseModel):
     tdoc_number: str = Field(min_length=1, max_length=30)
-    title: str = Field(min_length=1, max_length=300)
+    title: OptStr = None
     working_group: OptStr = None
     meeting: OptStr = None
     status: OptStr = None
@@ -132,7 +132,7 @@ class ContributionIn(BaseModel):
 
 class ContributionUpdate(BaseModel):
     tdoc_number: str | None = Field(None, min_length=1, max_length=30)
-    title: str | None = Field(None, min_length=1, max_length=300)
+    title: OptStr = None
     working_group: OptStr = None
     meeting: OptStr = None
     status: OptStr = None
@@ -146,10 +146,14 @@ class ChangeRequestBrief(ORM):
     spec_number: str
 
 
+class AddContributionByNumber(BaseModel):
+    tdoc_number: str = Field(min_length=1, max_length=30)
+
+
 class ContributionOut(ORM):
     id: int
     tdoc_number: str
-    title: str
+    title: str | None
     working_group: str | None
     meeting: str | None
     status: str | None
