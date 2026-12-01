@@ -1,0 +1,147 @@
+// Shapes returned by the backend (see backend/app/schemas.py).
+
+export type DecisionStatus =
+  | "first_filing"
+  | "full_filing"
+  | "under_review"
+  | "granted"
+  | "declined"
+  | "abandoned";
+export type CandidateSEP = "yes" | "under_evaluation" | "not_essential" | "not_yet_evaluated";
+export type MappingType = "full" | "partial";
+export type DeclarationScope = "full" | "partial" | "not_reported";
+export type FamilyNumberKind = "publication" | "grant" | "national_phase";
+export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn";
+export type IRNSource = "manual" | "synced";
+export type AuditAction = "create" | "update" | "delete" | "link" | "unlink";
+
+export interface User {
+  id: number;
+  username: string;
+  display_name: string;
+}
+
+export interface Release {
+  id: number;
+  code: string;
+  name: string;
+  sort_order: number;
+}
+
+export interface InventionSummary {
+  id: number;
+  irn_display: string;
+  irn_value: string | null;
+  irn_source: IRNSource;
+  irn_verified: boolean;
+  title: string;
+  decision_status: DecisionStatus;
+  owner_id: number | null;
+  assignee_id: number | null;
+  release_codes: string[];
+  has_candidate_sep: boolean;
+  is_declared: boolean;
+  open_mismatch_count: number;
+  updated_at: string;
+}
+
+export interface Patent {
+  id: number;
+  office: string;
+  kind: string | null;
+  filing_date: string | null;
+  status: PatentStatus;
+}
+
+export interface FamilyNumber {
+  id: number;
+  kind: FamilyNumberKind;
+  number: string;
+  office: string | null;
+  number_date: string | null;
+  patent_id: number | null;
+}
+
+export interface PatentFamily {
+  id: number;
+  application_number: string | null;
+  filing_date: string | null;
+  notes: string | null;
+  patents: Patent[];
+  numbers: FamilyNumber[];
+}
+
+export interface ChangeRequestBrief {
+  id: number;
+  cr_number: string;
+  spec_number: string;
+}
+
+export interface Contribution {
+  id: number;
+  tdoc_number: string;
+  title: string;
+  working_group: string | null;
+  meeting: string | null;
+  status: string | null;
+  owner_id: number | null;
+  assignee_id: number | null;
+  change_request_ids: number[];
+  change_requests: ChangeRequestBrief[];
+}
+
+export interface ReleaseMapping {
+  id: number;
+  release: Release;
+  candidate_sep: CandidateSEP;
+  mapping_type: MappingType | null;
+  ts_number: string | null;
+  ts_version: string | null;
+  clause: string | null;
+  claim_chart_ref: string | null;
+  assessment_notes: string | null;
+  change_request_id: number | null;
+  change_request: ChangeRequestBrief | null;
+}
+
+export interface ETSIDeclaration {
+  id: number;
+  declaration_number: string | null;
+  declaration_date: string | null;
+  frand_commitment: boolean;
+  scope: DeclarationScope;
+  relevant_specs: string[];
+  documents: string[];
+}
+
+export interface Mismatch {
+  id: number;
+  field: string;
+  local_value: string | null;
+  corporate_value: string | null;
+  detected_at: string;
+  resolved: boolean;
+  resolved_at: string | null;
+}
+
+export interface InventionDetail extends InventionSummary {
+  description: string | null;
+  families: PatentFamily[];
+  contributions: Contribution[];
+  release_mappings: ReleaseMapping[];
+  etsi_declarations: ETSIDeclaration[];
+  open_mismatches: Mismatch[];
+}
+
+export interface AuditEntry {
+  id: number;
+  timestamp: string;
+  user_id: number | null;
+  entity_type: string;
+  entity_id: number;
+  invention_id: number | null;
+  action: AuditAction;
+  field: string | null;
+  old_value: string | null;
+  new_value: string | null;
+}
