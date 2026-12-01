@@ -11,6 +11,7 @@ from ..corpip.sync import check_invention
 from ..deps import DB, CurrentUser, apply_update, get_or_404
 from ..enums import CandidateSEP, DecisionStatus, IRNSource
 from ..models import (
+    Attachment,
     AuditLog,
     Contribution,
     ETSIDeclaration,
@@ -21,7 +22,9 @@ from ..models import (
     Release,
     ReleaseMapping,
 )
+from ..related import apply_related_disclosure, relink_to
 from ..rules import ensure_can_declare, ensure_declarations_stay_valid
+from ..storage import delete_stored
 
 router = APIRouter(prefix="/api", tags=["inventions"])
 
@@ -80,7 +83,11 @@ def create_invention(body: s.InventionCreate, db: DB, user: CurrentUser):
     if inv.owner_id is None:
         inv.owner_id = user.id
     db.add(inv)
+    db.flush()
+    apply_related_disclosure(db, inv)
+    relink_to(db, inv)
     db.commit()
+    db.refresh(inv)
     return inv
 
 
@@ -111,14 +118,21 @@ def update_invention(invention_id: int, body: s.InventionUpdate, db: DB):
         # A typed IRN is unverified until the next corporate check.
         inv.irn_source = IRNSource.MANUAL
         inv.irn_verified = False
+    apply_related_disclosure(db, inv)
+    if inv.irn_value != old_irn:
+        relink_to(db, inv)
     db.commit()
+    db.refresh(inv)
     return inv
 
 
 @router.delete("/inventions/{invention_id}", status_code=204)
 def delete_invention(invention_id: int, db: DB):
-    db.delete(get_or_404(db, Invention, invention_id))
+    inv = get_or_404(db, Invention, invention_id)
+    files = [a.stored_name for a in inv.attachments]
+    db.delete(inv)
     db.commit()
+    delete_stored(files)  # only after the database change succeeded
     return Response(status_code=204)
 
 
@@ -234,10 +248,23 @@ def unlink_contribution(invention_id: int, contribution_id: int, db: DB):
 # --- Release mappings (SEP assessment) -----------------------------------------
 
 
+def _attachments_of(db: DB, ids: list[int], invention_id: int) -> list[Attachment]:
+    """Look up attachments, insisting they belong to this invention."""
+    found = []
+    for attachment_id in dict.fromkeys(ids):
+        attachment = db.get(Attachment, attachment_id)
+        if attachment is None or attachment.invention_id != invention_id:
+            raise HTTPException(status_code=422, detail="Attached files must belong to this invention.")
+        found.append(attachment)
+    return found
+
+
 @router.post("/inventions/{invention_id}/release-mappings", response_model=s.ReleaseMappingOut, status_code=201)
 def create_release_mapping(invention_id: int, body: s.ReleaseMappingIn, db: DB):
     inv = get_or_404(db, Invention, invention_id)
     get_or_404(db, Release, body.release_id)
+    if body.claim_chart_attachment_id is not None:
+        _attachments_of(db, [body.claim_chart_attachment_id], inv.id)
     mapping = ReleaseMapping(**body.model_dump())
     inv.release_mappings.append(mapping)
     db.commit()
@@ -249,6 +276,8 @@ def update_release_mapping(mapping_id: int, body: s.ReleaseMappingUpdate, db: DB
     mapping = get_or_404(db, ReleaseMapping, mapping_id)
     if body.release_id is not None:
         get_or_404(db, Release, body.release_id)
+    if body.claim_chart_attachment_id is not None:
+        _attachments_of(db, [body.claim_chart_attachment_id], mapping.invention_id)
     apply_update(mapping, body)
     ensure_declarations_stay_valid(mapping.invention)
     db.commit()
@@ -273,7 +302,8 @@ def delete_release_mapping(mapping_id: int, db: DB):
 def create_etsi_declaration(invention_id: int, body: s.ETSIDeclarationIn, db: DB):
     inv = get_or_404(db, Invention, invention_id)
     ensure_can_declare(inv)
-    declaration = ETSIDeclaration(**body.model_dump())
+    declaration = ETSIDeclaration(**body.model_dump(exclude={"attachment_ids"}))
+    declaration.attachments = _attachments_of(db, body.attachment_ids, inv.id)
     inv.etsi_declarations.append(declaration)
     db.commit()
     return declaration
@@ -282,7 +312,12 @@ def create_etsi_declaration(invention_id: int, body: s.ETSIDeclarationIn, db: DB
 @router.patch("/etsi-declarations/{declaration_id}", response_model=s.ETSIDeclarationOut)
 def update_etsi_declaration(declaration_id: int, body: s.ETSIDeclarationUpdate, db: DB):
     declaration = get_or_404(db, ETSIDeclaration, declaration_id)
-    apply_update(declaration, body)
+    changes = body.model_dump(exclude_unset=True)
+    attachment_ids = changes.pop("attachment_ids", None)
+    for key, value in changes.items():
+        setattr(declaration, key, value)
+    if "attachment_ids" in body.model_fields_set:
+        declaration.attachments = _attachments_of(db, attachment_ids or [], declaration.invention_id)
     db.commit()
     return declaration
 

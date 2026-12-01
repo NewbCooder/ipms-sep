@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from .enums import (
+    AttachmentKind,
     AuditAction,
     CandidateSEP,
     DeclarationScope,
@@ -201,6 +202,7 @@ class ReleaseMappingIn(BaseModel):
     ts_version: OptStr = None
     clause: OptStr = None
     claim_chart_ref: OptStr = None
+    claim_chart_attachment_id: int | None = None
     assessment_notes: OptStr = None
     change_request_id: int | None = None
 
@@ -213,6 +215,7 @@ class ReleaseMappingUpdate(BaseModel):
     ts_version: OptStr = None
     clause: OptStr = None
     claim_chart_ref: OptStr = None
+    claim_chart_attachment_id: int | None = None
     assessment_notes: OptStr = None
     change_request_id: int | None = None
 
@@ -226,6 +229,7 @@ class ReleaseMappingOut(ORM):
     ts_version: str | None
     clause: str | None
     claim_chart_ref: str | None
+    claim_chart_attachment_id: int | None
     assessment_notes: str | None
     change_request_id: int | None
     change_request: ChangeRequestBrief | None
@@ -238,6 +242,7 @@ class ETSIDeclarationIn(BaseModel):
     scope: DeclarationScope = DeclarationScope.NOT_REPORTED
     relevant_specs: list[str] = []
     documents: list[str] = []
+    attachment_ids: list[int] = []
 
 
 class ETSIDeclarationUpdate(BaseModel):
@@ -247,6 +252,7 @@ class ETSIDeclarationUpdate(BaseModel):
     scope: DeclarationScope | None = None
     relevant_specs: list[str] | None = None
     documents: list[str] | None = None
+    attachment_ids: list[int] | None = None
 
 
 class ETSIDeclarationOut(ORM):
@@ -257,6 +263,26 @@ class ETSIDeclarationOut(ORM):
     scope: DeclarationScope
     relevant_specs: list[str]
     documents: list[str]
+    attachment_ids: list[int]
+
+
+# --- Attachments ----------------------------------------------------------------
+
+
+class AttachmentOut(ORM):
+    id: int
+    kind: AttachmentKind
+    filename: str
+    content_type: str
+    size_bytes: int
+    note: str | None
+    uploaded_by_id: int | None
+    created_at: datetime
+
+
+class AttachmentUpdate(BaseModel):
+    kind: AttachmentKind | None = None
+    note: OptStr = None
 
 
 # --- Inventions -------------------------------------------------------------
@@ -269,6 +295,9 @@ class InventionCreate(BaseModel):
     irn_value: OptStr = None
     owner_id: int | None = None
     assignee_id: int | None = None
+    related_to_existing: bool = False
+    related_disclosure_number: OptStr = None
+    what_is_new: OptStr = None
 
 
 class InventionUpdate(BaseModel):
@@ -278,6 +307,15 @@ class InventionUpdate(BaseModel):
     irn_value: OptStr = None
     owner_id: int | None = None
     assignee_id: int | None = None
+    related_to_existing: bool | None = None
+    related_disclosure_number: OptStr = None
+    what_is_new: OptStr = None
+
+
+class InventionRef(ORM):
+    id: int
+    irn_display: str
+    title: str
 
 
 class MismatchOut(ORM):
@@ -311,6 +349,12 @@ class InventionSummary(ORM):
 
 class InventionDetail(InventionSummary):
     description: str | None
+    related_to_existing: bool
+    related_disclosure_number: str | None
+    what_is_new: str | None
+    related_invention: InventionRef | None
+    later_disclosures: list[InventionRef]
+    attachments: list[AttachmentOut]
     families: list[FamilyOut]
     contributions: list[ContributionOut]
     release_mappings: list[ReleaseMappingOut]

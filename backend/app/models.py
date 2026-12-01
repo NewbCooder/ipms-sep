@@ -13,6 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 from .enums import (
+    AttachmentKind,
     AuditAction,
     CandidateSEP,
     DeclarationScope,
@@ -81,6 +82,13 @@ invention_contributions = Table(
     Column("contribution_id", ForeignKey("contributions.id", ondelete="CASCADE"), primary_key=True),
 )
 
+declaration_attachments = Table(
+    "declaration_attachments",
+    Base.metadata,
+    Column("declaration_id", ForeignKey("etsi_declarations.id", ondelete="CASCADE"), primary_key=True),
+    Column("attachment_id", ForeignKey("attachments.id", ondelete="CASCADE"), primary_key=True),
+)
+
 contribution_change_requests = Table(
     "contribution_change_requests",
     Base.metadata,
@@ -107,6 +115,22 @@ class Invention(TimestampMixin, OwnershipMixin, Base):
     irn_source: Mapped[IRNSource] = mapped_column(enum_type(IRNSource), default=IRNSource.MANUAL)
     irn_verified: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Related to an existing disclosure? If yes: its number (free text) and what is new.
+    # related_invention_id is filled automatically when the number matches an IRN in this tool.
+    related_to_existing: Mapped[bool] = mapped_column(Boolean, default=False)
+    related_disclosure_number: Mapped[str | None] = mapped_column(String(50))
+    what_is_new: Mapped[str | None] = mapped_column(Text)
+    related_invention_id: Mapped[int | None] = mapped_column(ForeignKey("inventions.id", ondelete="SET NULL"))
+
+    related_invention: Mapped["Invention | None"] = relationship(
+        remote_side="Invention.id", back_populates="later_disclosures"
+    )
+    later_disclosures: Mapped[list["Invention"]] = relationship(
+        back_populates="related_invention", order_by="Invention.id"
+    )
+    attachments: Mapped[list["Attachment"]] = relationship(
+        back_populates="invention", cascade="all, delete-orphan", order_by="Attachment.id"
+    )
     families: Mapped[list["PatentFamily"]] = relationship(
         back_populates="invention", cascade="all, delete-orphan", order_by="PatentFamily.id"
     )
@@ -268,11 +292,13 @@ class ReleaseMapping(TimestampMixin, Base):
     ts_version: Mapped[str | None] = mapped_column(String(20))
     clause: Mapped[str | None] = mapped_column(String(50))
     claim_chart_ref: Mapped[str | None] = mapped_column(String(500))  # file name or link, never the file
+    claim_chart_attachment_id: Mapped[int | None] = mapped_column(ForeignKey("attachments.id", ondelete="SET NULL"))
     assessment_notes: Mapped[str | None] = mapped_column(Text)
 
     invention: Mapped[Invention] = relationship(back_populates="release_mappings")
     release: Mapped[Release] = relationship()
     change_request: Mapped[ChangeRequest | None] = relationship()
+    claim_chart_attachment: Mapped["Attachment | None"] = relationship()
 
 
 class ETSIDeclaration(TimestampMixin, Base):
@@ -290,6 +316,29 @@ class ETSIDeclaration(TimestampMixin, Base):
     documents: Mapped[list[str]] = mapped_column(JSON, default=list)  # file names or links
 
     invention: Mapped[Invention] = relationship(back_populates="etsi_declarations")
+    attachments: Mapped[list["Attachment"]] = relationship(secondary=declaration_attachments, order_by="Attachment.id")
+
+    @property
+    def attachment_ids(self) -> list[int]:
+        return [a.id for a in self.attachments]
+
+
+class Attachment(TimestampMixin, Base):
+    """An uploaded document. The file lives on disk under a random name; this row keeps its details."""
+
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invention_id: Mapped[int] = mapped_column(ForeignKey("inventions.id", ondelete="CASCADE"))
+    kind: Mapped[AttachmentKind] = mapped_column(enum_type(AttachmentKind), default=AttachmentKind.OTHER)
+    filename: Mapped[str] = mapped_column(String(255))  # original name, shown to users
+    stored_name: Mapped[str] = mapped_column(String(64), unique=True)  # random name on disk
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int]
+    note: Mapped[str | None] = mapped_column(String(500))
+    uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+    invention: Mapped[Invention] = relationship(back_populates="attachments")
 
 
 # --- Audit and corporate sync ------------------------------------------------

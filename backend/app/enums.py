@@ -49,6 +49,13 @@ class PatentStatus(StrEnum):
     WITHDRAWN = "withdrawn"
 
 
+class AttachmentKind(StrEnum):
+    DISCLOSURE = "disclosure"
+    CLAIM_CHART = "claim_chart"
+    DECLARATION = "declaration"
+    OTHER = "other"
+
+
 class AuditAction(StrEnum):
     CREATE = "create"
     UPDATE = "update"
