@@ -1,5 +1,7 @@
 # Testing IPMS-SEP on your PC
 
+A printable version with screenshots: [docs/IPMS-SEP_Quick_Start.pdf](docs/IPMS-SEP_Quick_Start.pdf).
+
 This is a **test version**. It runs only on your own PC, with its own **dummy** data.
 Nothing you do is shared with colleagues, and **no real invention, patent or
 claim-chart data may be entered**.
