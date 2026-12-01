@@ -3,13 +3,17 @@ import { AppShell } from "./components/AppShell";
 import { StateMessage } from "./components/ui";
 import { InventionDetailPage } from "./pages/InventionDetailPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
+import { EditInventionPage, NewInventionPage } from "./pages/wizard/WizardPage";
 
 export default function App() {
   return (
     <AppShell>
       <Routes>
         <Route path="/" element={<PortfolioPage />} />
+        <Route path="/inventions/new" element={<NewInventionPage />} />
         <Route path="/inventions/:id" element={<InventionDetailPage />} />
+        <Route path="/inventions/:id/edit" element={<EditInventionPage />} />
+        <Route path="/inventions/:id/edit/:step" element={<EditInventionPage />} />
         <Route
           path="*"
           element={

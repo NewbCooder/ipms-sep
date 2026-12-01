@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useInventions, useMe, useReleases, useUsers } from "../api/hooks";
 import { StateMessage } from "../components/ui";
 import {
@@ -81,15 +81,23 @@ export function PortfolioPage() {
               : " "}
           </p>
         </div>
-        {filterCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setParams(filtersToParams({ ...DEFAULT_FILTERS, sort: filters.sort, dir: filters.dir }))}
-            className="text-sm font-medium text-brand-dark hover:underline"
+        <div className="flex items-center gap-4">
+          {filterCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setParams(filtersToParams({ ...DEFAULT_FILTERS, sort: filters.sort, dir: filters.dir }))}
+              className="text-sm font-medium text-brand-dark hover:underline"
+            >
+              Clear filters ({filterCount})
+            </button>
+          )}
+          <Link
+            to="/inventions/new"
+            className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
           >
-            Clear filters ({filterCount})
-          </button>
-        )}
+            + New invention
+          </Link>
+        </div>
       </div>
 
       <FilterBar filters={filters} releases={releases.data ?? []} onChange={update} />
