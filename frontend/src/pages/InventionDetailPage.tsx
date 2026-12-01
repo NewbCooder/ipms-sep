@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { ApiError } from "../api/client";
+import { ApiError, downloadUrl } from "../api/client";
 import { useInvention, useInventionHistory, useUsers } from "../api/hooks";
 import type { AuditEntry, InventionDetail, PatentFamily } from "../api/types";
 import { Badge, Card, DataTable, Empty, IrnBadges, StateMessage, dash } from "../components/ui";
 import {
+  ATTACHMENT_KIND_LABELS,
   AUDIT_ACTION_LABELS,
   CANDIDATE_SEP_LABELS,
   DECISION_STATUS_LABELS,
@@ -15,6 +16,7 @@ import {
   SCOPE_LABELS,
   formatDate,
   formatDateTime,
+  formatSize,
   humanizeField,
 } from "../lib/labels";
 
@@ -125,17 +127,37 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm font-medium">{inv.irn_display}</span>
-          <IrnBadges inv={inv} />
-          {inv.irn_value && (
-            <span className="text-xs text-neutral-500">
-              ({inv.irn_source === "synced" ? "synced from corporate IPMS" : "entered manually"})
-            </span>
-          )}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <dl className="grid flex-1 gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">Title</dt>
+              <dd>
+                <h1 className="text-2xl font-semibold tracking-tight">{inv.title}</h1>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">Internal Reference Number</dt>
+              <dd className="mt-1 space-y-1">
+                <div className="font-mono text-sm font-medium">{inv.irn_display}</div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <IrnBadges inv={inv} />
+                  {inv.irn_value && (
+                    <span className="text-xs text-neutral-500">
+                      ({inv.irn_source === "synced" ? "synced from corporate IPMS" : "entered manually"})
+                    </span>
+                  )}
+                </div>
+              </dd>
+            </div>
+          </dl>
+          <Link
+            to={`/inventions/${inv.id}/edit/1`}
+            className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
+          >
+            Edit
+          </Link>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{inv.title}</h1>
-        {inv.description && <p className="mt-2 max-w-3xl text-sm text-neutral-600">{inv.description}</p>}
+        {inv.description && <p className="mt-3 max-w-3xl text-sm text-neutral-600">{inv.description}</p>}
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Meta label="Decision status">
             <Badge>{DECISION_STATUS_LABELS[inv.decision_status]}</Badge>
@@ -165,6 +187,64 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
           </div>
         </div>
       )}
+
+      <Card title="Related disclosure">
+        {inv.related_to_existing ? (
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <Meta label="Builds on">
+              <span className="font-mono">{inv.related_disclosure_number}</span>
+              {inv.related_invention && (
+                <span className="block">
+                  <Link to={`/inventions/${inv.related_invention.id}`} className="text-brand-dark hover:underline">
+                    {inv.related_invention.title}
+                  </Link>
+                </span>
+              )}
+            </Meta>
+            <div className="sm:col-span-2">
+              <Meta label="What is new">
+                <span className="whitespace-pre-line">{inv.what_is_new}</span>
+              </Meta>
+            </div>
+          </dl>
+        ) : (
+          <Empty>Not related to an existing disclosure.</Empty>
+        )}
+        {inv.later_disclosures.length > 0 && (
+          <div className="mt-4 border-t border-neutral-100 pt-3">
+            <Meta label="Later disclosures building on this">
+              <ul className="space-y-0.5">
+                {inv.later_disclosures.map((d) => (
+                  <li key={d.id}>
+                    <span className="font-mono text-xs">{d.irn_display}</span>{" "}
+                    <Link to={`/inventions/${d.id}`} className="text-brand-dark hover:underline">
+                      {d.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Meta>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Documents">
+        {inv.attachments.length ? (
+          <DataTable
+            headers={["File", "Type", "Size", "Uploaded"]}
+            rows={inv.attachments.map((a) => [
+              <a href={downloadUrl(a.id)} className="font-medium underline decoration-neutral-300 hover:text-brand-dark">
+                {a.filename}
+              </a>,
+              ATTACHMENT_KIND_LABELS[a.kind],
+              formatSize(a.size_bytes),
+              `${formatDate(a.created_at)} · ${userName(a.uploaded_by_id)}`,
+            ])}
+          />
+        ) : (
+          <Empty>No documents.</Empty>
+        )}
+      </Card>
 
       <Card title="Patent families">
         {inv.families.length ? (
@@ -218,7 +298,13 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
               dash(m.ts_version),
               dash(m.clause),
               m.change_request ? `CR${m.change_request.cr_number}` : "—",
-              dash(m.claim_chart_ref),
+              m.claim_chart_attachment_id ? (
+                <a href={downloadUrl(m.claim_chart_attachment_id)} className="underline hover:text-brand-dark">
+                  {inv.attachments.find((a) => a.id === m.claim_chart_attachment_id)?.filename ?? "file"}
+                </a>
+              ) : (
+                dash(m.claim_chart_ref)
+              ),
               dash(m.assessment_notes),
             ])}
           />
@@ -237,7 +323,10 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
               d.frand_commitment ? "Yes" : "No",
               SCOPE_LABELS[d.scope],
               d.relevant_specs.length ? d.relevant_specs.join(", ") : "—",
-              d.documents.length ? d.documents.join(", ") : "—",
+              [
+                ...d.attachment_ids.map((fid) => inv.attachments.find((a) => a.id === fid)?.filename ?? `File #${fid}`),
+                ...d.documents,
+              ].join(", ") || "—",
             ])}
           />
         ) : (

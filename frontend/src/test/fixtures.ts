@@ -57,6 +57,23 @@ export const inventions: InventionSummary[] = [
 export const detail: InventionDetail = {
   ...base,
   description: "A dummy description.",
+  related_to_existing: true,
+  related_disclosure_number: "LEGACY-0042",
+  what_is_new: "Dummy: faster recovery than the legacy idea.",
+  related_invention: null,
+  later_disclosures: [{ id: 3, irn_display: "IRN-DUMMY-0003", title: "Dummy: Sidelink relay" }],
+  attachments: [
+    {
+      id: 90,
+      kind: "claim_chart",
+      filename: "dummy_chart.xlsx",
+      content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      size_bytes: 2048,
+      note: null,
+      uploaded_by_id: 1,
+      created_at: "2026-11-30T10:00:00",
+    },
+  ],
   families: [
     {
       id: 10,
@@ -90,7 +107,8 @@ export const detail: InventionDetail = {
       ts_number: "38.331",
       ts_version: "18.0.0",
       clause: "5.3.10",
-      claim_chart_ref: "dummy_claim_chart_1.xlsx",
+      claim_chart_ref: null,
+      claim_chart_attachment_id: 90,
       assessment_notes: null,
       change_request_id: 50,
       change_request: { id: 50, cr_number: "0001", spec_number: "38.331" },
@@ -105,6 +123,7 @@ export const detail: InventionDetail = {
       scope: "full",
       relevant_specs: ["38.331"],
       documents: ["dummy_declaration_1.pdf"],
+      attachment_ids: [],
     },
   ],
   open_mismatches: [
@@ -135,26 +154,50 @@ export const history: AuditEntry[] = [
   },
 ];
 
-/** Fake backend: answers by path, records every request URL. */
-export function mockBackend(overrides: Record<string, unknown> = {}) {
-  const routes: Record<string, unknown> = {
+export interface RecordedRequest {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+type RouteValue = unknown | Response | ((body: unknown) => unknown);
+
+/**
+ * Fake backend. Keys are "/path" for GET or "METHOD /path" for writes; a value can be
+ * data, a Response (e.g. an error), or a function of the request body.
+ * Records every URL (`calls`) and every write (`writes`).
+ */
+export function mockBackend(overrides: Record<string, RouteValue> = {}) {
+  const routes: Record<string, RouteValue> = {
     "/api/releases": releases,
     "/api/users": users,
     "/api/me": users[0],
     "/api/inventions": inventions,
     "/api/inventions/1": detail,
     "/api/inventions/1/history": history,
+    "/api/contributions": [],
+    "/api/change-requests": [],
     ...overrides,
   };
   const calls: URL[] = [];
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const writes: RecordedRequest[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = init?.method ?? "GET";
     calls.push(url);
-    if (url.pathname in routes) {
-      return new Response(JSON.stringify(routes[url.pathname]), { status: 200 });
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+    if (method !== "GET") writes.push({ method, path: url.pathname, body });
+
+    const key = method === "GET" ? url.pathname : `${method} ${url.pathname}`;
+    if (!(key in routes)) {
+      if (method === "DELETE" || method === "PUT") return new Response(null, { status: 204 });
+      return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
     }
-    return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+    const value = routes[key];
+    if (value instanceof Response) return value;
+    const data = typeof value === "function" ? (value as (b: unknown) => unknown)(body) : value;
+    return new Response(JSON.stringify(data), { status: 200 });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { calls };
+  return { calls, writes };
 }
