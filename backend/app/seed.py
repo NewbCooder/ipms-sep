@@ -31,6 +31,7 @@ from .models import (
 )
 from .local_users import sync_local_users
 from .reference.releases import sync_releases
+from .security import sync_roles
 
 # (title, decision status, IRN, application numbers, [(release, candidate, type, TS, clause)], declaration scope)
 INVENTIONS = [
@@ -68,6 +69,7 @@ def run() -> None:
 
         # No made-up people: dummy records are spread across the team from the
         # git-ignored users.local.json, or left unassigned when there is none.
+        sync_roles(db)
         sync_local_users(db)
         team = [u.id for u in db.scalars(select(User).where(User.username != "dev.user").order_by(User.id))]
 

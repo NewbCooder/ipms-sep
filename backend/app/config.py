@@ -15,8 +15,13 @@ class Settings(BaseSettings):
     # "mock" until the corporate IPMS API is available.
     corp_ip_mode: str = "mock"
 
-    # Stand-in identity until real login exists (sent as the X-User header).
-    dev_default_user: str = "dev.user"
+    # Send the sign-in cookie only over HTTPS. Turn on for a shared server with HTTPS.
+    cookie_secure: bool = False
+
+    # The one-time "create admin account" screen, offered only while no admin exists
+    # and only to requests from this PC. Turn OFF on a shared server behind a proxy
+    # (create the admin there with: python -m app.admin grant <username>).
+    allow_setup_screen: bool = True
 
     # Uploaded documents are stored here (relative to backend/). Not in git.
     attachments_dir: str = "./storage/attachments"

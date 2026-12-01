@@ -1,26 +1,29 @@
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Cookie, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import get_settings
 from .db import get_db
+from .enums import PERMISSION_LABELS, Permission
 from .models import User
+from .security import SESSION_COOKIE, user_for_token
+
+# Reachable while a password change is still required.
+PASSWORD_CHANGE_PATHS = {"/api/me", "/api/auth/change-password", "/api/auth/logout"}
 
 
 def get_current_user(
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
-    x_user: Annotated[str | None, Header()] = None,
+    session_token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> User:
-    """Stand-in until real login: the X-User header names the user (created on first use)."""
-    username = (x_user or get_settings().dev_default_user).strip()
-    user = db.scalar(select(User).where(User.username == username))
+    """The signed-in user. Every API call except sign-in needs one."""
+    user = user_for_token(db, session_token)
     if user is None:
-        user = User(username=username, display_name=username)
-        db.add(user)
-        db.commit()
+        raise HTTPException(status_code=401, detail="Please sign in.")
+    if user.must_change_password and request.url.path not in PASSWORD_CHANGE_PATHS:
+        raise HTTPException(status_code=403, detail="Please change your password first.")
     db.info["user_id"] = user.id  # read by the audit log
     return user
 
@@ -34,6 +37,27 @@ def audited_db(
 
 DB = Annotated[Session, Depends(audited_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require(permission: Permission):
+    """Dependency: the signed-in user must hold this permission."""
+
+    def check(user: CurrentUser) -> User:
+        if not user.can(permission):
+            label = PERMISSION_LABELS[permission].lower()
+            raise HTTPException(status_code=403, detail=f"You don't have permission to: {label}. Ask the admin.")
+        return user
+
+    return Depends(check)
+
+
+def require_admin(user: CurrentUser) -> User:
+    if not (user.is_active and user.is_admin):
+        raise HTTPException(status_code=403, detail="Only the admin can do this.")
+    return user
+
+
+Admin = Annotated[User, Depends(require_admin)]
 
 
 def get_or_404(db: Session, model, obj_id: int):

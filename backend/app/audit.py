@@ -13,9 +13,13 @@ from sqlalchemy import event, insert, inspect
 from sqlalchemy.orm import Session
 
 from .enums import AuditAction
-from .models import AuditLog, Invention, PatentFamily, utcnow
+from .models import AuditLog, Invention, PatentFamily, UserSession, utcnow
+
+NOT_AUDITED = (AuditLog, UserSession)
 
 SKIP_FIELDS = {"id", "created_at", "updated_at"}
+# Never written to the audit log: secrets, and sign-in bookkeeping that would only add noise.
+SECRET_OR_NOISY_FIELDS = {"password_hash", "failed_logins", "locked_until", "last_login_at"}
 
 
 def _fmt(value) -> str | None:
@@ -71,15 +75,15 @@ def _write_audit_rows(session: Session, _flush_context) -> None:
         )
 
     for obj in session.new:
-        if not isinstance(obj, AuditLog):
+        if not isinstance(obj, NOT_AUDITED):
             add(obj, AuditAction.CREATE)
 
     for obj in session.dirty:
-        if isinstance(obj, AuditLog) or not session.is_modified(obj):
+        if isinstance(obj, NOT_AUDITED) or not session.is_modified(obj):
             continue
         state = inspect(obj)
         for attr in state.mapper.column_attrs:
-            if attr.key in SKIP_FIELDS:
+            if attr.key in SKIP_FIELDS or attr.key in SECRET_OR_NOISY_FIELDS:
                 continue
             hist = state.attrs[attr.key].history
             if hist.has_changes():
@@ -99,7 +103,7 @@ def _write_audit_rows(session: Session, _flush_context) -> None:
                 add(obj, AuditAction.UNLINK, rel.key, _label(other), None, invention_id=inv_id)
 
     for obj in session.deleted:
-        if not isinstance(obj, AuditLog):
+        if not isinstance(obj, NOT_AUDITED):
             add(obj, AuditAction.DELETE)
 
     if rows:

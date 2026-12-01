@@ -156,7 +156,7 @@ def test_exports_are_audited(client):
     inv = make(client, title="Audited")
     client.get("/api/export.xlsx", params={"q": "Aud"})
     client.get(f"/api/inventions/{inv['id']}/export.xlsx")
-    log = client.get("/api/audit", params={"entity_type": "Export"}).json()
+    log = client.get("/api/admin/audit", params={"entity_type": "Export"}).json()
     assert [r["action"] for r in log] == ["export", "export"]
     assert any('"q": "Aud"' in r["new_value"] for r in log)
     history = client.get(f"/api/inventions/{inv['id']}/history").json()

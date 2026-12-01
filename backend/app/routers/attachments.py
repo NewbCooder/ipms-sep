@@ -6,7 +6,8 @@ from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from .. import schemas as s
-from ..deps import DB, CurrentUser, apply_update, get_or_404
+from ..deps import apply_update, CurrentUser, DB, get_or_404, require
+from ..enums import Permission as P
 from ..enums import AttachmentKind
 from ..models import Attachment, Invention
 from ..storage import check_extension, clean_filename, content_type_for, delete_stored, save_upload, stored_path
@@ -19,7 +20,7 @@ def list_attachments(invention_id: int, db: DB):
     return get_or_404(db, Invention, invention_id).attachments
 
 
-@router.post("/inventions/{invention_id}/attachments", response_model=s.AttachmentOut, status_code=201)
+@router.post("/inventions/{invention_id}/attachments", dependencies=[require(P.DOCUMENTS_MANAGE)], response_model=s.AttachmentOut, status_code=201)
 def upload_attachment(
     invention_id: int,
     db: DB,
@@ -60,7 +61,7 @@ def download_attachment(attachment_id: int, db: DB):
     return FileResponse(path, media_type=attachment.content_type, filename=attachment.filename)
 
 
-@router.patch("/attachments/{attachment_id}", response_model=s.AttachmentOut)
+@router.patch("/attachments/{attachment_id}", dependencies=[require(P.DOCUMENTS_MANAGE)], response_model=s.AttachmentOut)
 def update_attachment(attachment_id: int, body: s.AttachmentUpdate, db: DB):
     attachment = get_or_404(db, Attachment, attachment_id)
     apply_update(attachment, body)
@@ -68,7 +69,7 @@ def update_attachment(attachment_id: int, body: s.AttachmentUpdate, db: DB):
     return attachment
 
 
-@router.delete("/attachments/{attachment_id}", status_code=204)
+@router.delete("/attachments/{attachment_id}", dependencies=[require(P.DOCUMENTS_MANAGE)], status_code=204)
 def delete_attachment(attachment_id: int, db: DB):
     attachment = get_or_404(db, Attachment, attachment_id)
     stored_name = attachment.stored_name

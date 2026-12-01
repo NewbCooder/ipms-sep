@@ -1,12 +1,14 @@
-"""Releases, users, audit log, corporate IPMS lookup and mismatch review."""
+"""Releases, users, the signed-in user, corporate IPMS lookup and mismatch review.
+(The full audit log is in the admin area.)"""
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from .. import schemas as s
 from ..corpip import get_corp_ip_link
-from ..deps import DB, CurrentUser, get_or_404
-from ..models import AuditLog, CorpMismatch, Release, User, utcnow
+from ..deps import CurrentUser, DB, get_or_404, require
+from ..enums import Permission as P
+from ..models import CorpMismatch, Release, User, utcnow
 
 router = APIRouter(prefix="/api", tags=["reference"])
 
@@ -26,24 +28,10 @@ def list_users(db: DB):
     return db.scalars(select(User).order_by(User.username)).all()
 
 
-@router.get("/me", response_model=s.UserOut)
+@router.get("/me", response_model=s.MeOut)
 def me(user: CurrentUser):
+    """Who is signed in, and what they may do (the screens use this to hide what they can't)."""
     return user
-
-
-@router.get("/audit", response_model=list[s.AuditOut])
-def list_audit(
-    db: DB,
-    entity_type: str | None = None,
-    entity_id: int | None = None,
-    limit: int = Query(200, ge=1, le=1000),
-):
-    stmt = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
-    if entity_type:
-        stmt = stmt.where(AuditLog.entity_type == entity_type)
-    if entity_id is not None:
-        stmt = stmt.where(AuditLog.entity_id == entity_id)
-    return db.scalars(stmt).all()
 
 
 @router.get("/corp-ip/{irn}", response_model=s.CorpRecordOut)
@@ -59,7 +47,7 @@ def corp_lookup(irn: str):
     )
 
 
-@router.post("/mismatches/{mismatch_id}/resolve", response_model=s.MismatchOut)
+@router.post("/mismatches/{mismatch_id}/resolve", dependencies=[require(P.CORP_CHECK)], response_model=s.MismatchOut)
 def resolve_mismatch(mismatch_id: int, db: DB, user: CurrentUser):
     """A person has reviewed this difference. Does not change the invention's data."""
     mismatch = get_or_404(db, CorpMismatch, mismatch_id)

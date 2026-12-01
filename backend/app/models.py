@@ -22,6 +22,7 @@ from .enums import (
     IRNSource,
     MappingType,
     PatentStatus,
+    Permission,
 )
 
 
@@ -53,12 +54,72 @@ class OwnershipMixin:
 # --- Reference data -------------------------------------------------------
 
 
+class Role(TimestampMixin, Base):
+    """A set of permissions (see enums.Permission). Admin is not a role: it is a flag on the user."""
+
+    __tablename__ = "roles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+    description: Mapped[str | None] = mapped_column(String(300))
+    permissions: Mapped[list[str]] = mapped_column(JSON, default=list)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(100), unique=True)
     display_name: Mapped[str] = mapped_column(String(200))
+
+    # Sign-in. No password = cannot sign in until the admin sets one.
+    password_hash: Mapped[str | None] = mapped_column(String(300))
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Only set from the server command line (python -m app.admin), never from the API.
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    role_id: Mapped[int | None] = mapped_column(ForeignKey("roles.id"))
+    failed_logins: Mapped[int] = mapped_column(default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    role: Mapped[Role | None] = relationship()
+
+    @property
+    def permissions(self) -> list[str]:
+        if not self.is_active:
+            return []
+        if self.is_admin:
+            return [p.value for p in Permission]
+        return list(self.role.permissions) if self.role else []
+
+    def can(self, permission: str) -> bool:
+        return permission in self.permissions
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
+
+    @property
+    def locked(self) -> bool:
+        if self.locked_until is None:
+            return False
+        until = self.locked_until if self.locked_until.tzinfo else self.locked_until.replace(tzinfo=timezone.utc)
+        return until > utcnow()
+
+
+class UserSession(Base):
+    """A signed-in browser. Only a hash of the cookie value is stored."""
+
+    __tablename__ = "user_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped[User] = relationship()
 
 
 class Release(Base):

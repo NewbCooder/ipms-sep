@@ -167,7 +167,7 @@ def test_audit_records_who_changed_what(client):
     inv = make_invention(client, title="Before")
     client.patch(f"/api/inventions/{inv['id']}", json={"title": "After"})
 
-    rows = client.get("/api/audit", params={"entity_type": "Invention", "entity_id": inv["id"]}).json()
+    rows = client.get("/api/admin/audit", params={"entity_type": "Invention", "entity_id": inv["id"]}).json()
     me = client.get("/api/me").json()
     actions = [r["action"] for r in rows]
     assert "create" in actions
@@ -180,7 +180,7 @@ def test_audit_records_links(client):
     inv = make_invention(client)
     tdoc = client.post("/api/contributions", json={"tdoc_number": "R2-TEST-9", "title": "T"}).json()
     client.put(f"/api/inventions/{inv['id']}/contributions/{tdoc['id']}")
-    rows = client.get("/api/audit", params={"entity_type": "Invention", "entity_id": inv["id"]}).json()
+    rows = client.get("/api/admin/audit", params={"entity_type": "Invention", "entity_id": inv["id"]}).json()
     assert any(r["action"] == "link" and r["new_value"] == f"Contribution#{tdoc['id']}" for r in rows)
 
 
@@ -248,9 +248,9 @@ def test_list_shows_open_mismatch_count(client):
     assert row["open_mismatch_count"] == 1
 
 
-def test_filter_by_owner_and_assignee(client):
+def test_filter_by_owner_and_assignee(client, user_as):
     me = client.get("/api/me").json()
-    other = client.get("/api/me", headers={"X-User": "someone.else"}).json()
+    other = user_as("Viewer").get("/api/me").json()
     mine = make_invention(client, title="Mine", assignee_id=me["id"])
     theirs = make_invention(client, title="Theirs", owner_id=other["id"], assignee_id=other["id"])
 

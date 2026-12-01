@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import User
+from .security import default_role
 
 LOCAL_USERS_FILE = Path(__file__).resolve().parent.parent / "users.local.json"
 
@@ -23,13 +24,15 @@ def sync_local_users(db: Session, path: Path = LOCAL_USERS_FILE) -> int:
         return 0
     entries = json.loads(path.read_text(encoding="utf-8"))
     existing = {u.username: u for u in db.scalars(select(User))}
+    role = default_role(db)  # Editor; the admin can change it
     added = 0
     for entry in entries:
         username = entry["username"].strip()
         display_name = entry["display_name"].strip()
         user = existing.get(username)
         if user is None:
-            db.add(User(username=username, display_name=display_name))
+            # No password yet: they can sign in once the admin sets one.
+            db.add(User(username=username, display_name=display_name, role=role))
             added += 1
         elif user.display_name != display_name:
             user.display_name = display_name

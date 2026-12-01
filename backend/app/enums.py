@@ -56,6 +56,33 @@ class AttachmentKind(StrEnum):
     OTHER = "other"
 
 
+class Permission(StrEnum):
+    """What a role may change. Viewing needs only a signed-in, active account."""
+
+    INVENTIONS_CREATE = "inventions.create"
+    IDEA_EDIT = "idea.edit"  # idea fields, related disclosure, patent families
+    CONTRIBUTIONS_EDIT = "contributions.edit"  # TDocs and CRs
+    STANDARDIZATION_EDIT = "standardization.edit"  # claims-to-spec mapping and SEP assessment
+    ETSI_EDIT = "etsi.edit"
+    DOCUMENTS_MANAGE = "documents.manage"
+    CORP_CHECK = "corp.check"
+    EXPORT = "export"
+    INVENTIONS_DELETE = "inventions.delete"
+
+
+PERMISSION_LABELS = {
+    Permission.INVENTIONS_CREATE: "Create inventions",
+    Permission.IDEA_EDIT: "Edit Idea (incl. patent families)",
+    Permission.CONTRIBUTIONS_EDIT: "Edit Contributions",
+    Permission.STANDARDIZATION_EDIT: "Edit Standardization & SEP assessment",
+    Permission.ETSI_EDIT: "Edit ETSI reporting",
+    Permission.DOCUMENTS_MANAGE: "Upload and delete documents",
+    Permission.CORP_CHECK: "Corporate IPMS check / mark mismatches reviewed",
+    Permission.EXPORT: "Export to Excel",
+    Permission.INVENTIONS_DELETE: "Delete inventions",
+}
+
+
 class AuditAction(StrEnum):
     CREATE = "create"
     UPDATE = "update"

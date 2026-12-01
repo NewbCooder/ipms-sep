@@ -4,7 +4,8 @@ from fastapi import APIRouter, Response
 from sqlalchemy import or_, select
 
 from .. import schemas as s
-from ..deps import DB, CurrentUser, apply_update, get_or_404
+from ..deps import apply_update, CurrentUser, DB, get_or_404, require
+from ..enums import Permission as P
 from ..models import ChangeRequest, Contribution, Release
 
 router = APIRouter(prefix="/api", tags=["standardization"])
@@ -22,7 +23,7 @@ def list_contributions(db: DB, q: str | None = None):
     return db.scalars(stmt).all()
 
 
-@router.post("/contributions", response_model=s.ContributionOut, status_code=201)
+@router.post("/contributions", dependencies=[require(P.CONTRIBUTIONS_EDIT)], response_model=s.ContributionOut, status_code=201)
 def create_contribution(body: s.ContributionIn, db: DB, user: CurrentUser):
     contribution = Contribution(**body.model_dump())
     if contribution.owner_id is None:
@@ -37,7 +38,7 @@ def get_contribution(contribution_id: int, db: DB):
     return get_or_404(db, Contribution, contribution_id)
 
 
-@router.patch("/contributions/{contribution_id}", response_model=s.ContributionOut)
+@router.patch("/contributions/{contribution_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], response_model=s.ContributionOut)
 def update_contribution(contribution_id: int, body: s.ContributionUpdate, db: DB):
     contribution = get_or_404(db, Contribution, contribution_id)
     apply_update(contribution, body)
@@ -45,7 +46,7 @@ def update_contribution(contribution_id: int, body: s.ContributionUpdate, db: DB
     return contribution
 
 
-@router.delete("/contributions/{contribution_id}", status_code=204)
+@router.delete("/contributions/{contribution_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], status_code=204)
 def delete_contribution(contribution_id: int, db: DB):
     db.delete(get_or_404(db, Contribution, contribution_id))
     db.commit()
@@ -63,7 +64,7 @@ def list_change_requests(db: DB, spec_number: str | None = None):
     return db.scalars(stmt).all()
 
 
-@router.post("/change-requests", response_model=s.ChangeRequestOut, status_code=201)
+@router.post("/change-requests", dependencies=[require(P.CONTRIBUTIONS_EDIT)], response_model=s.ChangeRequestOut, status_code=201)
 def create_change_request(body: s.ChangeRequestIn, db: DB, user: CurrentUser):
     if body.release_id is not None:
         get_or_404(db, Release, body.release_id)
@@ -75,7 +76,7 @@ def create_change_request(body: s.ChangeRequestIn, db: DB, user: CurrentUser):
     return cr
 
 
-@router.patch("/change-requests/{cr_id}", response_model=s.ChangeRequestOut)
+@router.patch("/change-requests/{cr_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], response_model=s.ChangeRequestOut)
 def update_change_request(cr_id: int, body: s.ChangeRequestUpdate, db: DB):
     cr = get_or_404(db, ChangeRequest, cr_id)
     if body.release_id is not None:
@@ -85,7 +86,7 @@ def update_change_request(cr_id: int, body: s.ChangeRequestUpdate, db: DB):
     return cr
 
 
-@router.delete("/change-requests/{cr_id}", status_code=204)
+@router.delete("/change-requests/{cr_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], status_code=204)
 def delete_change_request(cr_id: int, db: DB):
     db.delete(get_or_404(db, ChangeRequest, cr_id))
     db.commit()
@@ -95,7 +96,7 @@ def delete_change_request(cr_id: int, db: DB):
 # --- Contribution <-> CR links --------------------------------------------------
 
 
-@router.put("/contributions/{contribution_id}/change-requests/{cr_id}", status_code=204)
+@router.put("/contributions/{contribution_id}/change-requests/{cr_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], status_code=204)
 def link_change_request(contribution_id: int, cr_id: int, db: DB):
     contribution = get_or_404(db, Contribution, contribution_id)
     cr = get_or_404(db, ChangeRequest, cr_id)
@@ -105,7 +106,7 @@ def link_change_request(contribution_id: int, cr_id: int, db: DB):
     return Response(status_code=204)
 
 
-@router.delete("/contributions/{contribution_id}/change-requests/{cr_id}", status_code=204)
+@router.delete("/contributions/{contribution_id}/change-requests/{cr_id}", dependencies=[require(P.CONTRIBUTIONS_EDIT)], status_code=204)
 def unlink_change_request(contribution_id: int, cr_id: int, db: DB):
     contribution = get_or_404(db, Contribution, contribution_id)
     cr = get_or_404(db, ChangeRequest, cr_id)

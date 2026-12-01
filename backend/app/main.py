@@ -9,8 +9,9 @@ from . import audit  # noqa: F401  (registers the audit log hook)
 from .config import get_settings
 from .db import SessionLocal
 from .local_users import sync_local_users
+from .security import sync_roles
 from .reference.releases import sync_releases
-from .routers import attachments, export, inventions, reference, standards
+from .routers import admin, attachments, auth, export, inventions, reference, standards
 from .rules import RuleViolation
 from .ui import mount_ui
 
@@ -20,6 +21,7 @@ async def lifespan(_app: FastAPI):
     with SessionLocal() as db:
         try:
             sync_releases(db)
+            sync_roles(db)
             sync_local_users(db)
         except OperationalError as exc:
             raise RuntimeError("Database is not set up. From backend/, run: alembic upgrade head") from exc
@@ -49,6 +51,8 @@ async def _integrity_error(_request: Request, _exc: IntegrityError):
     )
 
 
+app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(reference.router)
 app.include_router(inventions.router)
 app.include_router(standards.router)

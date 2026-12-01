@@ -41,6 +41,92 @@ class UserOut(ORM):
     display_name: str
 
 
+class MeOut(UserOut):
+    is_admin: bool
+    must_change_password: bool
+    permissions: list[str]
+
+
+# --- Sign-in and admin ------------------------------------------------------------
+
+
+class LoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class SetupIn(BaseModel):
+    username: str = Field(min_length=3, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    display_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
+
+
+class AuthStatusOut(BaseModel):
+    needs_setup: bool  # no admin account exists yet
+    setup_allowed: bool  # this request may use the first-run setup screen
+
+
+class RoleOut(ORM):
+    id: int
+    name: str
+    description: str | None
+    permissions: list[str]
+    is_builtin: bool
+
+
+class RoleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=50)
+    description: OptStr = None
+    permissions: list[str] = []
+
+
+class RoleUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=50)
+    description: OptStr = None
+    permissions: list[str] | None = None
+
+
+class PermissionOut(BaseModel):
+    key: str
+    label: str
+
+
+class AdminUserOut(ORM):
+    id: int
+    username: str
+    display_name: str
+    is_active: bool
+    is_admin: bool
+    role_id: int | None
+    has_password: bool
+    must_change_password: bool
+    locked: bool
+    last_login_at: datetime | None
+
+
+class AdminUserCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    display_name: str = Field(min_length=1, max_length=200)
+    role_id: int | None = None
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AdminUserUpdate(BaseModel):
+    # Deliberately no is_admin: admin can only be granted on the server command line.
+    display_name: str | None = Field(None, min_length=1, max_length=200)
+    role_id: int | None = None
+    is_active: bool | None = None
+
+
+class ResetPasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
 class ReleaseOut(ORM):
     id: int
     code: str

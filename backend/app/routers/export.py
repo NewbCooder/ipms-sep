@@ -7,7 +7,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 
-from ..deps import DB, CurrentUser, get_or_404
+from ..deps import CurrentUser, DB, get_or_404, require
+from ..enums import Permission as P
 from ..enums import AuditAction
 from ..export import build_workbook
 from ..models import AuditLog, Invention, User, utcnow
@@ -50,7 +51,7 @@ def _users(db: DB) -> dict[int, str]:
     return {u.id: u.display_name for u in db.scalars(select(User))}
 
 
-@router.get("/export.xlsx")
+@router.get("/export.xlsx", dependencies=[require(P.EXPORT)])
 def export_portfolio(db: DB, user: CurrentUser, filters: Annotated[PortfolioFilters, Depends()]):
     """The portfolio as Excel, with exactly the same filters as the list view."""
     inventions = list(db.scalars(portfolio_query(filters)).all())
@@ -66,7 +67,7 @@ def export_portfolio(db: DB, user: CurrentUser, filters: Annotated[PortfolioFilt
     return _xlsx_response(content, f"IPMS-SEP_export_{utcnow():%Y-%m-%d}.xlsx")
 
 
-@router.get("/inventions/{invention_id}/export.xlsx")
+@router.get("/inventions/{invention_id}/export.xlsx", dependencies=[require(P.EXPORT)])
 def export_invention(invention_id: int, db: DB, user: CurrentUser):
     inv = get_or_404(db, Invention, invention_id)
     content = build_workbook(
