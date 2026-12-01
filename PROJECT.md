@@ -127,7 +127,12 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   "New invention" (portfolio) or "Edit" (detail page). Includes related
   disclosure, tagged attachments (stored in backend/storage/, git-ignored,
   25 MB max, download-only), patent families, corporate check.
-- Next: Excel export.
+- Module 4 (Excel export) done: "Export to Excel" on the portfolio (current
+  filters) and "Export" on a detail page (single record). Sheets: About,
+  Summary, Inventions, Patent Families, Standardization, Release
+  Assessments, ETSI Declarations, Contributions. Set IPMS_PUBLIC_BASE_URL
+  on a shared server to turn claim-chart file names into download links.
+- Wizard step 2 is now a TDoc-number text box (Contributions).
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.
