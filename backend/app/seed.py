@@ -29,6 +29,7 @@ from .models import (
     ReleaseMapping,
     User,
 )
+from .local_users import sync_local_users
 from .reference.releases import sync_releases
 
 # (title, decision status, IRN, application numbers, [(release, candidate, type, TS, clause)], declaration scope)
@@ -65,11 +66,14 @@ def run() -> None:
             print("Database already has inventions; seed skipped.")
             return
 
-        alice = User(username="dummy.alice", display_name="Alice (dummy)")
-        bob = User(username="dummy.bob", display_name="Bob (dummy)")
-        db.add_all([alice, bob])
-        db.flush()
-        db.info["user_id"] = alice.id
+        # No made-up people: dummy records are spread across the team from the
+        # git-ignored users.local.json, or left unassigned when there is none.
+        sync_local_users(db)
+        team = [u.id for u in db.scalars(select(User).where(User.username != "dev.user").order_by(User.id))]
+
+        def member(i: int) -> int | None:
+            return team[i % len(team)] if team else None
+
         releases = {r.code: r for r in db.scalars(select(Release))}
 
         contributions = [
@@ -79,24 +83,23 @@ def run() -> None:
                 working_group="RAN2",
                 meeting="RAN2#DUMMY-1",
                 status="agreed" if i % 2 else "noted",
-                owner_id=alice.id,
+                owner_id=member(i),
             )
             for i in range(1, 7)
         ]
         crs = [
             ChangeRequest(cr_number="0001", spec_number="38.331", release=releases["Rel-18"],
-                          title="Dummy CR one", status="agreed", owner_id=alice.id,
+                          title="Dummy CR one", status="agreed", owner_id=member(0),
                           contributions=contributions[0:2]),
             ChangeRequest(cr_number="0002", spec_number="38.300", release=releases["Rel-17"],
-                          title="Dummy CR two", status="agreed", owner_id=bob.id,
+                          title="Dummy CR two", status="agreed", owner_id=member(1),
                           contributions=[contributions[2]]),
         ]
         db.add_all(contributions + crs)
 
         for n, (title, status, irn, app_numbers, mappings, scope) in enumerate(INVENTIONS):
-            owner, assignee = (alice, bob) if n % 2 == 0 else (bob, alice)
             inv = Invention(title=title, decision_status=status, irn_value=irn,
-                            owner_id=owner.id, assignee_id=assignee.id)
+                            owner_id=member(n), assignee_id=member(n + 1))
             for k, app in enumerate(app_numbers):
                 family = PatentFamily(application_number=app, filing_date=date(2024, 1 + n, 10) if app else None)
                 if app:

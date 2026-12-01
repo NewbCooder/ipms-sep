@@ -22,7 +22,7 @@ describe("Portfolio", () => {
     expect(screen.getByText("Verified")).toBeInTheDocument();
     expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getByText(/2 mismatches/)).toBeInTheDocument();
-    expect(screen.getAllByText("Bob (dummy)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Test User").length).toBeGreaterThan(0);
   });
 
   it("sends filters from the web address to the backend", async () => {

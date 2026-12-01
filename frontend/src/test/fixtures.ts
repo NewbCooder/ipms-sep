@@ -8,7 +8,7 @@ export const releases: Release[] = [
 
 export const users: User[] = [
   { id: 1, username: "dev.user", display_name: "Dev User" },
-  { id: 2, username: "dummy.bob", display_name: "Bob (dummy)" },
+  { id: 2, username: "test.user", display_name: "Test User" },
 ];
 
 const base: InventionSummary = {
