@@ -89,7 +89,16 @@ ETSIDeclaration fields: declaration number, date, FRAND commitment
 - Owner/assignee live on Invention, Contribution and ChangeRequest; records
   under an Invention (families, mappings, declarations) inherit its owner.
 - No real login yet: the X-User header stands in for the user.
-- Next: portfolio/list view (frontend).
+- Module 2 (portfolio view) done: frontend/ with portfolio list (filters and
+  sorting kept in the web address) and read-only invention detail with full
+  history. See frontend/README.md.
+- Audit rows carry invention_id, so an invention's history includes its
+  child records, even deleted ones.
+- Tailwind v3, not v4: v4's native scanner is blocked by Windows Application
+  Control on the dev PC. Brand colours only in frontend/tailwind.config.js:
+  orange #FF4208 and ink #333333 from public listings; gradient purple is a
+  placeholder until the official AUMOVIO value is known.
+- Next: 4-step data-entry wizard.
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.
