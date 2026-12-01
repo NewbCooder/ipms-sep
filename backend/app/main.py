@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from . import audit  # noqa: F401  (registers the audit log hook)
 from .config import get_settings
 from .db import SessionLocal
+from .local_users import sync_local_users
 from .reference.releases import sync_releases
 from .routers import inventions, reference, standards
 from .rules import RuleViolation
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
     with SessionLocal() as db:
         try:
             sync_releases(db)
+            sync_local_users(db)
         except OperationalError as exc:
             raise RuntimeError("Database is not set up. From backend/, run: alembic upgrade head") from exc
     yield

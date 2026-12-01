@@ -15,3 +15,6 @@ __pycache__/
 Thumbs.db
 node_modules/
 dist/
+
+# Real team members (names stay out of the repo)
+backend/users.local.json
