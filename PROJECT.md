@@ -81,8 +81,8 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
 ## Views
 - Portfolio/list view is primary: filter by decision status, release,
   candidate-SEP, declared/not. Build this first.
-- 4-step wizard (Idea / Standardization / SEP Assessment / ETSI
-  Reporting) for data entry.
+- 4-step wizard for data entry: Idea / Contributions / Standardization &
+  SEP assessment / ETSI reporting (step names follow the Terms below).
 
 ## Terms (as used by the WCT team)
 - Standardization: whether the IP's claims map to the technical
@@ -132,7 +132,8 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   Summary, Inventions, Patent Families, Standardization, Release
   Assessments, ETSI Declarations, Contributions. Set IPMS_PUBLIC_BASE_URL
   on a shared server to turn claim-chart file names into download links.
-- Wizard step 2 is now a TDoc-number text box (Contributions).
+- Wizard step 2 (Contributions) is a TDoc-number text box; step 3 is
+  Standardization & SEP assessment.
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.

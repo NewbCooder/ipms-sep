@@ -99,7 +99,7 @@ describe("Step 2: Contributions", () => {
   });
 });
 
-describe("Step 3: SEP assessment", () => {
+describe("Step 3: Standardization & SEP assessment", () => {
   it("shows the backend's reason when a change is refused", async () => {
     vi.stubGlobal("confirm", () => true);
     mockBackend({

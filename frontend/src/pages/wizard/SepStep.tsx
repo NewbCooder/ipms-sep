@@ -165,7 +165,7 @@ export function SepStep({ inv }: { inv: InventionDetail }) {
 
   return (
     <Card
-      title="SEP assessment by release"
+      title="Standardization & SEP assessment by release"
       aside={
         editing === null && (
           <Button size="sm" onClick={() => setEditing("new")}>

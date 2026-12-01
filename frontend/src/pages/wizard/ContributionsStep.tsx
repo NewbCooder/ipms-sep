@@ -240,7 +240,7 @@ function LinkedContribution({ inv, c, send }: { inv: InventionDetail; c: Contrib
   );
 }
 
-export function StandardizationStep({ inv }: { inv: InventionDetail }) {
+export function ContributionsStep({ inv }: { inv: InventionDetail }) {
   const mutation = useApiMutation((op: { method: "POST" | "PUT" | "PATCH" | "DELETE"; path: string; body?: unknown }) =>
     apiSend<unknown>(op.method, op.path, op.body),
   );

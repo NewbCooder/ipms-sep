@@ -240,7 +240,7 @@ export function IdeaStep({
             {inv ? "Save" : "Create"}
           </Button>
           <Button variant="primary" disabled={save.isPending} onClick={() => submit(true)()}>
-            {inv ? "Save" : "Create"} & continue to Standardization →
+            {inv ? "Save" : "Create"} & continue to Contributions →
           </Button>
         </div>
       </form>

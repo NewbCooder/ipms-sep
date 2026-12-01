@@ -6,9 +6,9 @@ import { StateMessage } from "../../components/ui";
 import { EtsiStep } from "./EtsiStep";
 import { IdeaStep } from "./IdeaStep";
 import { SepStep } from "./SepStep";
-import { StandardizationStep } from "./StandardizationStep";
+import { ContributionsStep } from "./ContributionsStep";
 
-export const STEPS = ["Idea", "Standardization", "SEP assessment", "ETSI reporting"] as const;
+export const STEPS = ["Idea", "Contributions", "Standardization & SEP assessment", "ETSI reporting"] as const;
 
 function StepBar({ current, inventionId }: { current: number; inventionId?: number }) {
   return (
@@ -128,7 +128,7 @@ export function EditInventionPage() {
         {step === 1 && (
           <IdeaStep inv={inv} onSaved={(_saved, next) => next && navigate(`/inventions/${inv.id}/edit/2`)} />
         )}
-        {step === 2 && <StandardizationStep inv={inv} />}
+        {step === 2 && <ContributionsStep inv={inv} />}
         {step === 3 && <SepStep inv={inv} />}
         {step === 4 && <EtsiStep inv={inv} />}
       </div>

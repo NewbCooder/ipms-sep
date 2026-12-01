@@ -137,7 +137,7 @@ export function EtsiStep({ inv }: { inv: InventionDetail }) {
             An ETSI declaration can only be made once at least one release mapping has candidate SEP = Yes.
           </p>
           <Link to={`/inventions/${inv.id}/edit/3`} className="font-medium text-brand-dark hover:underline">
-            Go to SEP assessment →
+            Go to Standardization & SEP assessment →
           </Link>
         </div>
       </Card>

@@ -262,7 +262,7 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
         )}
       </Card>
 
-      <Card title="Standardization">
+      <Card title="Contributions">
         {inv.contributions.length ? (
           <DataTable
             headers={["TDoc", "Title", "Group", "Meeting", "Status", "Change requests"]}
@@ -290,7 +290,7 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
         )}
       </Card>
 
-      <Card title="SEP assessment by release">
+      <Card title="Standardization & SEP assessment by release">
         {inv.release_mappings.length ? (
           <DataTable
             headers={["Release", "Candidate SEP", "Mapping", "TS", "Version", "Clause", "CR", "Claim chart", "Notes"]}
