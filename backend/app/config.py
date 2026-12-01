@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +25,9 @@ class Settings(BaseSettings):
     # Address users open the tool at (e.g. https://ipms-sep.example). When set, file names
     # in Excel exports become download links. Leave empty until there is a shared server.
     public_base_url: str | None = None
+
+    # Built screens served by the backend (desktop/test mode). Empty = don't serve them.
+    ui_dir: str | None = str(Path(__file__).resolve().parents[2] / "desktop" / "ui")
 
     # Origins allowed to call the API from a browser (the React dev server).
     cors_origins: list[str] = ["http://localhost:5173"]

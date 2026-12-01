@@ -12,6 +12,7 @@ from .local_users import sync_local_users
 from .reference.releases import sync_releases
 from .routers import attachments, export, inventions, reference, standards
 from .rules import RuleViolation
+from .ui import mount_ui
 
 
 @asynccontextmanager
@@ -53,3 +54,6 @@ app.include_router(inventions.router)
 app.include_router(standards.router)
 app.include_router(attachments.router)
 app.include_router(export.router)
+
+# Must come last: it answers every path the API doesn't.
+mount_ui(app)

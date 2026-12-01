@@ -134,6 +134,14 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   on a shared server to turn claim-chart file names into download links.
 - Wizard step 2 (Contributions) is a TDoc-number text box; step 3 is
   Standardization & SEP assessment.
+- Desktop wrapper for colleague testing (TESTING.md): double-click
+  IPMS-SEP.cmd -> sets up, starts the backend on 127.0.0.1:8000, opens the
+  app in an Edge app-mode window, stops the server when the window closes.
+  No admin rights, no Node, nothing compiled (Smart App Control is ON on the
+  dev PC and blocks unsigned binaries; Tauri waits for a signing cert).
+  Each tester has their own local database: NOT the central DB yet.
+- The backend serves the built screens from desktop/ui (committed). After
+  any frontend change run `npm run build:desktop` and commit desktop/ui.
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.
