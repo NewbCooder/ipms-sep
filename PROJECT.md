@@ -1,0 +1,89 @@
+# IPMS-SEP — internal WCT tool
+
+Internal AUMOVIO (Wireless Communication Technologies) tool for IP
+traceability of Standard Essential Patents tied to 3GPP work.
+
+## Hard rules
+- No AI attribution anywhere in the product: not in the UI, README,
+  About box, code comments, or commit messages.
+- AUMOVIO palette as ACCENT only: white/neutral content areas, orange
+  for active step / primary buttons / highlights, gradient on the
+  header/landing only. Never flood forms with orange.
+- Develop with DUMMY data only. No real IDF, patent, or claim-chart
+  data on this machine.
+
+## Architecture
+- Web app with ONE central shared database. Not a per-user local DB.
+- Backend: FastAPI + SQLAlchemy, SQLite for v1 (move to Postgres when
+  >2-3 concurrent writers). Frontend: React + Tailwind.
+- Optional later: package as a Windows desktop app with Tauri, still
+  pointing at the central backend.
+
+## Data model — full traceability chain
+Invention -> PatentFamily -> Patent -> Contribution(TDoc) -> CR
+-> ReleaseMapping -> ETSIDeclaration
+
+Relationships (the chain above is logical, not strictly linear):
+- Invention <-> Contribution: many-to-many (one TDoc can support
+  several inventions).
+- Contribution <-> CR: many-to-many (one CR can bundle several TDocs).
+- ReleaseMapping and ETSIDeclaration belong to the Invention.
+  A ReleaseMapping may optionally reference the CR it relies on.
+- Patent = one family member per jurisdiction (patent office/country,
+  kind, filing date, its own status). Family-level numbers stay on
+  PatentFamily; each FamilyNumber may optionally point at the Patent
+  (jurisdiction) it belongs to.
+
+Invention decision status (fixed list):
+First filing | Full filing | Under review | Granted | Declined | Abandoned
+
+Identifiers:
+- Internal Reference Number: issued by corporate IPMS. Entered
+  manually now, synced via API later. Primary key for export.
+  Fields: value, source (manual|synced), verified (bool).
+  Fallback "IRN pending" (tool's internal id) for pre-disclosure ideas.
+- Application Number: allocated by IP office AT FILING. Blank until
+  filed. Lives on PatentFamily.
+- Publication / grant / national-phase numbers: also on PatentFamily
+  (one invention has many). Do not flatten into one field.
+
+ReleaseMapping fields: 3GPP release, candidate SEP (yes/no/under eval),
+mapping type (Full|Partial), TS number, version, clause, claim chart
+(file ref), assessment notes.
+ETSIDeclaration fields: declaration number, date, FRAND commitment
+(yes/no), scope (Full|Partial|Not Reported), relevant specs, docs.
+
+## Corporate IPMS link
+- Build CorpIPLink as a single stubbed service (mock data now), the
+  one swap point for the real API later.
+- On future sync: validate manual entries against corporate data and
+  FLAG mismatches. Never silently overwrite what a user typed.
+
+## Validation
+- No ETSI report allowed unless at least one release is a candidate SEP.
+- Split "N/A" into "not essential" vs "not yet evaluated".
+- Release list comes from one maintained source, not hardcoded per screen.
+
+## Views
+- Portfolio/list view is primary: filter by decision status, release,
+  candidate-SEP, declared/not. Build this first.
+- 4-step wizard (Idea / Standardization / SEP Assessment / ETSI
+  Reporting) for data entry.
+
+## Excel export
+- Keyed by Internal Reference Number.
+- Multi-sheet workbook: Inventions, Standardization, Release
+  Assessments, ETSI Declarations, Contributions — every sheet repeats
+  the Internal Reference Number as the first column.
+- Plus one flattened summary sheet at one-row-per-release grain.
+- Attachments exported as filenames/links, not embedded.
+- Support single-record export (one Internal Reference Number) and
+  full/filtered export. Build with openpyxl on the backend.
+
+## Audit
+- Owner/assignee per record. Audit log: who changed what, when.
+
+## How to work in this repo
+- Plan before building each module; show the plan, wait for review.
+- Small sessions, one module at a time. Review every diff. Commit often.
+- Keep this file updated as decisions change.
