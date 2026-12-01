@@ -13,3 +13,5 @@ __pycache__/
 .vscode/
 .idea/
 Thumbs.db
+node_modules/
+dist/
