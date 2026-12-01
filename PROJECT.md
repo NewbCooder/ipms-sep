@@ -53,6 +53,20 @@ mapping type (Full|Partial), TS number, version, clause, claim chart
 ETSIDeclaration fields: declaration number, date, FRAND commitment
 (yes/no), scope (Full|Partial|Not Reported), relevant specs, docs.
 
+Related disclosure (on Invention):
+- Radio "Related to an existing disclosure?" Yes/No. If Yes: the existing
+  disclosure number (required) and "What is new in this?" (required).
+- Number is free text. If it matches an Internal Reference Number already in
+  the tool, the two inventions are linked automatically and shown on both
+  detail pages; otherwise it is kept as typed.
+
+Attachments:
+- One documents area per invention; each file tagged as disclosure,
+  claim chart, declaration or other. Claim chart and declaration fields can
+  point to an uploaded file. Excel export lists file names, never embeds.
+
+Forms show Title and Internal Reference Number as separate, labelled fields.
+
 ## Corporate IPMS link
 - Build CorpIPLink as a single stubbed service (mock data now), the
   one swap point for the real API later.
