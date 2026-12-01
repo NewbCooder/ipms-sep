@@ -3,15 +3,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import get_settings
 from app.db import Base, get_db, make_engine
 from app.main import app
 from app.reference.releases import sync_releases
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
     """A test client on a fresh in-memory database. The app's lifespan is not run,
     so the real database file is never touched."""
+    # Uploaded files go to a temporary folder, never the real storage.
+    monkeypatch.setattr(get_settings(), "attachments_dir", str(tmp_path / "attachments"))
     engine = make_engine("sqlite://", poolclass=StaticPool)
     Base.metadata.create_all(engine)
     TestSession = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

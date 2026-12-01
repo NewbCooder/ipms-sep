@@ -10,7 +10,7 @@ from .config import get_settings
 from .db import SessionLocal
 from .local_users import sync_local_users
 from .reference.releases import sync_releases
-from .routers import inventions, reference, standards
+from .routers import attachments, inventions, reference, standards
 from .rules import RuleViolation
 
 
@@ -51,3 +51,4 @@ async def _integrity_error(_request: Request, _exc: IntegrityError):
 app.include_router(reference.router)
 app.include_router(inventions.router)
 app.include_router(standards.router)
+app.include_router(attachments.router)

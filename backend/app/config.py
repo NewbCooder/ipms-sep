@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # Stand-in identity until real login exists (sent as the X-User header).
     dev_default_user: str = "dev.user"
 
+    # Uploaded documents are stored here (relative to backend/). Not in git.
+    attachments_dir: str = "./storage/attachments"
+    max_attachment_mb: int = 25
+
     # Origins allowed to call the API from a browser (the React dev server).
     cors_origins: list[str] = ["http://localhost:5173"]
 
