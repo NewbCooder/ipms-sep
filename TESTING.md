@@ -47,6 +47,31 @@ users, give them roles (Editor, Viewer, or your own), and tick what each role ma
 change. Sign in as one of them (top right → **Sign out**) to see the tool the way
 they would.
 
+## Forgotten passwords
+
+**A user forgot their password** — the admin resets it:
+
+1. Sign in → **Admin** (top right) → **Users**.
+2. In that person's row click **Reset password**, type a temporary password (at least
+   12 characters) and click **Save**.
+3. Give it to them privately (in person or by phone, not by email).
+
+They must choose their own password at the next sign-in. The reset also signs them out
+everywhere and lifts a "too many wrong passwords" pause. The audit log records
+"password reset by admin" — never the password itself.
+
+**The admin forgot their password** — on the PC where the tool runs, open a terminal in
+the tool's `backend` folder and run (it asks for the new password twice):
+
+```
+.venv\Scripts\python -m app.admin set-password <admin username>
+```
+
+This only works with access to that PC, which is the point: nobody can take over the
+admin account from the screens.
+
+Each test copy is separate: a password is reset on the copy where the account lives.
+
 ## Updating
 
 With Git: run `git pull` in the tool's folder, then start IPMS-SEP as usual.
