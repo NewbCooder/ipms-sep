@@ -40,3 +40,5 @@ npm run build
 | `src/components/` | App shell (header, user picker) and shared UI |
 | `src/pages/PortfolioPage.tsx` | Portfolio list |
 | `src/pages/InventionDetailPage.tsx` | Read-only invention detail with history |
+| `src/pages/wizard/` | 4-step data-entry wizard (Idea, Standardization, SEP assessment, ETSI reporting) |
+| `src/components/form.tsx` | Shared form fields and buttons |

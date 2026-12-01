@@ -112,7 +112,11 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   Control on the dev PC. Brand colours only in frontend/tailwind.config.js:
   orange #FF4208 and ink #333333 from public listings; gradient purple is a
   placeholder until the official AUMOVIO value is known.
-- Next: 4-step data-entry wizard.
+- Module 3 (wizard) done: 4 steps, each change saved as you go; opened from
+  "New invention" (portfolio) or "Edit" (detail page). Includes related
+  disclosure, tagged attachments (stored in backend/storage/, git-ignored,
+  25 MB max, download-only), patent families, corporate check.
+- Next: Excel export.
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.
