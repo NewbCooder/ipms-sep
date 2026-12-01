@@ -1,0 +1,287 @@
+"""Inventions and everything that hangs off them: families, patents, numbers,
+release mappings, ETSI declarations, contribution links and the corporate check."""
+
+from fastapi import APIRouter, HTTPException, Response
+from sqlalchemy import and_, or_, select
+from sqlalchemy.orm import selectinload
+
+from .. import schemas as s
+from ..corpip import get_corp_ip_link
+from ..corpip.sync import check_invention
+from ..deps import DB, CurrentUser, apply_update, get_or_404
+from ..enums import CandidateSEP, DecisionStatus, IRNSource
+from ..models import (
+    Contribution,
+    ETSIDeclaration,
+    FamilyNumber,
+    Invention,
+    Patent,
+    PatentFamily,
+    Release,
+    ReleaseMapping,
+)
+from ..rules import ensure_can_declare, ensure_declarations_stay_valid
+
+router = APIRouter(prefix="/api", tags=["inventions"])
+
+
+# --- Inventions -------------------------------------------------------------
+
+
+@router.get("/inventions", response_model=list[s.InventionSummary])
+def list_inventions(
+    db: DB,
+    decision_status: DecisionStatus | None = None,
+    release: str | None = None,
+    candidate_sep: CandidateSEP | None = None,
+    declared: bool | None = None,
+    q: str | None = None,
+):
+    """Portfolio view. `release` and `candidate_sep` together must match the same mapping."""
+    stmt = (
+        select(Invention)
+        .options(
+            selectinload(Invention.release_mappings).selectinload(ReleaseMapping.release),
+            selectinload(Invention.etsi_declarations),
+        )
+        .order_by(Invention.id)
+    )
+    if decision_status:
+        stmt = stmt.where(Invention.decision_status == decision_status)
+
+    mapping_conds = []
+    if release:
+        mapping_conds.append(ReleaseMapping.release.has(Release.code == release))
+    if candidate_sep:
+        mapping_conds.append(ReleaseMapping.candidate_sep == candidate_sep)
+    if mapping_conds:
+        stmt = stmt.where(Invention.release_mappings.any(and_(*mapping_conds)))
+
+    if declared is not None:
+        has_decl = Invention.etsi_declarations.any()
+        stmt = stmt.where(has_decl if declared else ~has_decl)
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Invention.title.ilike(like), Invention.irn_value.ilike(like)))
+    return db.scalars(stmt).all()
+
+
+@router.post("/inventions", response_model=s.InventionDetail, status_code=201)
+def create_invention(body: s.InventionCreate, db: DB, user: CurrentUser):
+    inv = Invention(**body.model_dump(), irn_source=IRNSource.MANUAL, irn_verified=False)
+    if inv.owner_id is None:
+        inv.owner_id = user.id
+    db.add(inv)
+    db.commit()
+    return inv
+
+
+@router.get("/inventions/{invention_id}", response_model=s.InventionDetail)
+def get_invention(invention_id: int, db: DB):
+    return get_or_404(db, Invention, invention_id)
+
+
+@router.patch("/inventions/{invention_id}", response_model=s.InventionDetail)
+def update_invention(invention_id: int, body: s.InventionUpdate, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    old_irn = inv.irn_value
+    apply_update(inv, body)
+    if inv.irn_value != old_irn:
+        # A typed IRN is unverified until the next corporate check.
+        inv.irn_source = IRNSource.MANUAL
+        inv.irn_verified = False
+    db.commit()
+    return inv
+
+
+@router.delete("/inventions/{invention_id}", status_code=204)
+def delete_invention(invention_id: int, db: DB):
+    db.delete(get_or_404(db, Invention, invention_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+# --- Patent families, patents, numbers --------------------------------------------
+
+
+@router.post("/inventions/{invention_id}/families", response_model=s.FamilyOut, status_code=201)
+def create_family(invention_id: int, body: s.FamilyIn, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    family = PatentFamily(**body.model_dump())
+    inv.families.append(family)
+    db.commit()
+    return family
+
+
+@router.patch("/families/{family_id}", response_model=s.FamilyOut)
+def update_family(family_id: int, body: s.FamilyUpdate, db: DB):
+    family = get_or_404(db, PatentFamily, family_id)
+    apply_update(family, body)
+    db.commit()
+    return family
+
+
+@router.delete("/families/{family_id}", status_code=204)
+def delete_family(family_id: int, db: DB):
+    db.delete(get_or_404(db, PatentFamily, family_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/families/{family_id}/patents", response_model=s.PatentOut, status_code=201)
+def create_patent(family_id: int, body: s.PatentIn, db: DB):
+    family = get_or_404(db, PatentFamily, family_id)
+    patent = Patent(**body.model_dump())
+    family.patents.append(patent)
+    db.commit()
+    return patent
+
+
+@router.patch("/patents/{patent_id}", response_model=s.PatentOut)
+def update_patent(patent_id: int, body: s.PatentUpdate, db: DB):
+    patent = get_or_404(db, Patent, patent_id)
+    apply_update(patent, body)
+    db.commit()
+    return patent
+
+
+@router.delete("/patents/{patent_id}", status_code=204)
+def delete_patent(patent_id: int, db: DB):
+    db.delete(get_or_404(db, Patent, patent_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+def _check_patent_in_family(db: DB, patent_id: int | None, family_id: int) -> None:
+    if patent_id is None:
+        return
+    patent = db.get(Patent, patent_id)
+    if patent is None or patent.family_id != family_id:
+        raise HTTPException(status_code=422, detail="patent_id must be a patent in the same family")
+
+
+@router.post("/families/{family_id}/numbers", response_model=s.FamilyNumberOut, status_code=201)
+def create_family_number(family_id: int, body: s.FamilyNumberIn, db: DB):
+    family = get_or_404(db, PatentFamily, family_id)
+    _check_patent_in_family(db, body.patent_id, family_id)
+    number = FamilyNumber(**body.model_dump())
+    family.numbers.append(number)
+    db.commit()
+    return number
+
+
+@router.patch("/family-numbers/{number_id}", response_model=s.FamilyNumberOut)
+def update_family_number(number_id: int, body: s.FamilyNumberUpdate, db: DB):
+    number = get_or_404(db, FamilyNumber, number_id)
+    if "patent_id" in body.model_fields_set:
+        _check_patent_in_family(db, body.patent_id, number.family_id)
+    apply_update(number, body)
+    db.commit()
+    return number
+
+
+@router.delete("/family-numbers/{number_id}", status_code=204)
+def delete_family_number(number_id: int, db: DB):
+    db.delete(get_or_404(db, FamilyNumber, number_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+# --- Contribution links -------------------------------------------------------
+
+
+@router.put("/inventions/{invention_id}/contributions/{contribution_id}", status_code=204)
+def link_contribution(invention_id: int, contribution_id: int, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    contribution = get_or_404(db, Contribution, contribution_id)
+    if contribution not in inv.contributions:
+        inv.contributions.append(contribution)
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/inventions/{invention_id}/contributions/{contribution_id}", status_code=204)
+def unlink_contribution(invention_id: int, contribution_id: int, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    contribution = get_or_404(db, Contribution, contribution_id)
+    if contribution in inv.contributions:
+        inv.contributions.remove(contribution)
+        db.commit()
+    return Response(status_code=204)
+
+
+# --- Release mappings (SEP assessment) -----------------------------------------
+
+
+@router.post("/inventions/{invention_id}/release-mappings", response_model=s.ReleaseMappingOut, status_code=201)
+def create_release_mapping(invention_id: int, body: s.ReleaseMappingIn, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    get_or_404(db, Release, body.release_id)
+    mapping = ReleaseMapping(**body.model_dump())
+    inv.release_mappings.append(mapping)
+    db.commit()
+    return mapping
+
+
+@router.patch("/release-mappings/{mapping_id}", response_model=s.ReleaseMappingOut)
+def update_release_mapping(mapping_id: int, body: s.ReleaseMappingUpdate, db: DB):
+    mapping = get_or_404(db, ReleaseMapping, mapping_id)
+    if body.release_id is not None:
+        get_or_404(db, Release, body.release_id)
+    apply_update(mapping, body)
+    ensure_declarations_stay_valid(mapping.invention)
+    db.commit()
+    return mapping
+
+
+@router.delete("/release-mappings/{mapping_id}", status_code=204)
+def delete_release_mapping(mapping_id: int, db: DB):
+    mapping = get_or_404(db, ReleaseMapping, mapping_id)
+    ensure_declarations_stay_valid(mapping.invention, removed_mapping_id=mapping.id)
+    db.delete(mapping)
+    db.commit()
+    return Response(status_code=204)
+
+
+# --- ETSI declarations --------------------------------------------------------
+
+
+@router.post(
+    "/inventions/{invention_id}/etsi-declarations", response_model=s.ETSIDeclarationOut, status_code=201
+)
+def create_etsi_declaration(invention_id: int, body: s.ETSIDeclarationIn, db: DB):
+    inv = get_or_404(db, Invention, invention_id)
+    ensure_can_declare(inv)
+    declaration = ETSIDeclaration(**body.model_dump())
+    inv.etsi_declarations.append(declaration)
+    db.commit()
+    return declaration
+
+
+@router.patch("/etsi-declarations/{declaration_id}", response_model=s.ETSIDeclarationOut)
+def update_etsi_declaration(declaration_id: int, body: s.ETSIDeclarationUpdate, db: DB):
+    declaration = get_or_404(db, ETSIDeclaration, declaration_id)
+    apply_update(declaration, body)
+    db.commit()
+    return declaration
+
+
+@router.delete("/etsi-declarations/{declaration_id}", status_code=204)
+def delete_etsi_declaration(declaration_id: int, db: DB):
+    db.delete(get_or_404(db, ETSIDeclaration, declaration_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+# --- Corporate IPMS check -------------------------------------------------------
+
+
+@router.post("/inventions/{invention_id}/corp-check", response_model=s.CorpCheckOut)
+def corp_check(invention_id: int, db: DB):
+    """Compare with corporate IPMS and flag differences. Never overwrites local data."""
+    inv = get_or_404(db, Invention, invention_id)
+    if not inv.irn_value:
+        raise HTTPException(status_code=400, detail="No Internal Reference Number yet (IRN pending).")
+    result = check_invention(inv, get_corp_ip_link())
+    db.commit()
+    return s.CorpCheckOut(found=result.found, verified=inv.irn_verified, open_mismatches=inv.open_mismatches)

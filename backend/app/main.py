@@ -1,0 +1,51 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError, OperationalError
+
+from . import audit  # noqa: F401  (registers the audit log hook)
+from .config import get_settings
+from .db import SessionLocal
+from .reference.releases import sync_releases
+from .routers import inventions, reference, standards
+from .rules import RuleViolation
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    with SessionLocal() as db:
+        try:
+            sync_releases(db)
+        except OperationalError as exc:
+            raise RuntimeError("Database is not set up. From backend/, run: alembic upgrade head") from exc
+    yield
+
+
+app = FastAPI(title="IPMS-SEP", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(RuleViolation)
+async def _rule_violation(_request: Request, exc: RuleViolation):
+    return JSONResponse(status_code=409, content={"detail": exc.message})
+
+
+@app.exception_handler(IntegrityError)
+async def _integrity_error(_request: Request, _exc: IntegrityError):
+    return JSONResponse(
+        status_code=409,
+        content={"detail": "Conflicts with existing data (duplicate number or unknown linked record)."},
+    )
+
+
+app.include_router(reference.router)
+app.include_router(inventions.router)
+app.include_router(standards.router)
