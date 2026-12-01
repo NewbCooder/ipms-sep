@@ -19,8 +19,18 @@ python -m venv .venv
 
 API docs: http://127.0.0.1:8000/docs
 
-Until real login exists, send an `X-User: <username>` header to act as a user
-(default: `dev.user`). Every change is written to the audit log under that user.
+Everything except `/api/health` and `/api/auth/*` needs a signed-in user (session cookie).
+On a fresh database the screens offer a one-time "create admin account" step (only from
+this PC). On a shared server, create the admin from the command line instead:
+
+```
+.venv\Scripts\python -m app.admin grant <username>         # make admin (asks for a password)
+.venv\Scripts\python -m app.admin set-password <username>  # reset a password
+.venv\Scripts\python -m app.admin revoke <username>
+.venv\Scripts\python -m app.admin list
+```
+
+Admin rights can't be granted through the API or the screens.
 
 ## Test
 
@@ -36,7 +46,9 @@ Environment variables (or `backend/.env`):
 |---|---|---|
 | `IPMS_DATABASE_URL` | `sqlite:///./ipms_sep.db` | Database. Change to a Postgres URL when needed. |
 | `IPMS_CORP_IP_MODE` | `mock` | Corporate IPMS link. Only `mock` exists today. |
-| `IPMS_DEV_DEFAULT_USER` | `dev.user` | User when no `X-User` header is sent. |
+| `IPMS_COOKIE_SECURE` | `false` | Send the sign-in cookie over HTTPS only. Turn on for a shared HTTPS server. |
+| `IPMS_ALLOW_SETUP_SCREEN` | `true` | One-time admin setup screen (local only). Turn off on a shared server. |
+| `IPMS_PUBLIC_BASE_URL` | empty | Server address; turns claim-chart names in exports into links. |
 
 ## Changing the data model
 
@@ -56,5 +68,7 @@ Edit `app/models.py`, then:
 | `app/corpip/` | Corporate IPMS link: interface, mock, mismatch check |
 | `app/rules.py` | Business rules (ETSI declaration needs a candidate SEP) |
 | `app/audit.py` | Automatic audit log |
+| `app/security.py`, `app/routers/auth.py` | Passwords, sessions, sign-in |
+| `app/routers/admin.py`, `app/admin.py` | Admin API; admin command line |
 | `app/routers/` | API endpoints |
 | `app/seed.py` | Dummy demo data |

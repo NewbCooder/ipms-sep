@@ -107,13 +107,13 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
 
 ## Audit
 - Owner/assignee per record. Audit log: who changed what, when.
+- Passwords/hashes are never written to the audit log or returned by the API.
 
 ## Status
 - Module 1 (backend foundation) done: models, migrations, release list,
   mock CorpIPLink, audit log, CRUD API, dummy seed, tests. See backend/README.md.
 - Owner/assignee live on Invention, Contribution and ChangeRequest; records
   under an Invention (families, mappings, declarations) inherit its owner.
-- No real login yet: the X-User header stands in for the user.
 - Module 2 (portfolio view) done: frontend/ with portfolio list (filters and
   sorting kept in the web address) and read-only invention detail with full
   history. See frontend/README.md.
@@ -134,6 +134,16 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   on a shared server to turn claim-chart file names into download links.
 - Wizard step 2 (Contributions) is a TDoc-number text box; step 3 is
   Standardization & SEP assessment.
+- Module 5 (sign-in + admin) done. Password accounts (scrypt, stdlib only),
+  HttpOnly SameSite=Strict session cookie, 12 h idle timeout, lockout after
+  5 wrong passwords (15 min), forced password change after admin sets one.
+  Roles (built-in Editor, Viewer; admin can add more) with per-section
+  permissions; enforced on every write route in the backend (tests check
+  that no write route is unguarded). Admin is a flag, never a role, and is
+  granted ONLY on the server: `python -m app.admin grant <username>`.
+  First-run "create admin account" screen only while no admin exists and
+  only from 127.0.0.1 (IPMS_ALLOW_SETUP_SCREEN=false on a shared server).
+  Later: switch sign-in to company SSO (Entra ID) when IT registers the app.
 - Desktop wrapper for colleague testing (TESTING.md): double-click
   IPMS-SEP.cmd -> sets up, starts the backend on 127.0.0.1:8000, opens the
   app in an Edge app-mode window, stops the server when the window closes.
