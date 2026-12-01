@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Local databases and secrets
+*.db
+*.db-journal
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db

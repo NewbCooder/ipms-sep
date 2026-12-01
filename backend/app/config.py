@@ -1,0 +1,26 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """App settings, read from IPMS_* environment variables or backend/.env."""
+
+    model_config = SettingsConfigDict(env_prefix="IPMS_", env_file=".env", extra="ignore")
+
+    # SQLite for v1. Switch to Postgres by changing this URL only.
+    database_url: str = "sqlite:///./ipms_sep.db"
+
+    # "mock" until the corporate IPMS API is available.
+    corp_ip_mode: str = "mock"
+
+    # Stand-in identity until real login exists (sent as the X-User header).
+    dev_default_user: str = "dev.user"
+
+    # Origins allowed to call the API from a browser (the React dev server).
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
