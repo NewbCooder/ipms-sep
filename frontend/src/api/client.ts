@@ -1,16 +1,8 @@
-// Thin wrapper around fetch. Every request carries the X-User header, which
-// stands in for real login until that exists.
+// Thin wrapper around fetch. Sign-in uses an HttpOnly session cookie, which the
+// browser sends automatically (same origin); page scripts never see it.
 
-const USER_KEY = "ipms.user";
-export const DEFAULT_USER = "dev.user";
-
-export function getApiUser(): string {
-  return localStorage.getItem(USER_KEY) ?? DEFAULT_USER;
-}
-
-export function setApiUser(username: string): void {
-  localStorage.setItem(USER_KEY, username);
-}
+/** Fired when the server says the session is gone, so the app can show the sign-in screen. */
+export const SIGNED_OUT_EVENT = "ipms:signed-out";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -44,7 +36,7 @@ function errorMessage(body: unknown): string | undefined {
 }
 
 async function request<T>(method: string, url: URL, body?: BodyInit, json = false): Promise<T> {
-  const headers: Record<string, string> = { "X-User": getApiUser(), Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json" };
   if (json) headers["Content-Type"] = "application/json";
 
   let response: Response;
@@ -55,6 +47,9 @@ async function request<T>(method: string, url: URL, body?: BodyInit, json = fals
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !url.pathname.startsWith("/api/auth/")) {
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    }
     let detail: string | undefined;
     try {
       detail = errorMessage(await response.json());
@@ -89,13 +84,13 @@ export function apiUpload<T>(path: string, form: FormData): Promise<T> {
 }
 
 /**
- * Download a file through fetch (not a plain link), so the X-User header is sent
- * and the audit log records who downloaded it. Returns the file name used.
+ * Download a file through fetch, so errors (e.g. no permission) can be shown
+ * instead of a broken download. Returns the file name used.
  */
 export async function apiDownload(path: string, params: Record<string, string> = {}): Promise<string> {
   let response: Response;
   try {
-    response = await fetch(toUrl(path, params), { headers: { "X-User": getApiUser() } });
+    response = await fetch(toUrl(path, params));
   } catch {
     throw new ApiError(0, UNREACHABLE_MESSAGE);
   }

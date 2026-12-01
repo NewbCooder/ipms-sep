@@ -13,7 +13,7 @@ export type DeclarationScope = "full" | "partial" | "not_reported";
 export type FamilyNumberKind = "publication" | "grant" | "national_phase";
 export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn";
 export type IRNSource = "manual" | "synced";
-export type AuditAction = "create" | "update" | "delete" | "link" | "unlink";
+export type AuditAction = "create" | "update" | "delete" | "link" | "unlink" | "export";
 export type AttachmentKind = "disclosure" | "claim_chart" | "declaration" | "other";
 
 export interface Attachment {
@@ -49,6 +49,54 @@ export interface User {
   id: number;
   username: string;
   display_name: string;
+}
+
+export type Permission =
+  | "inventions.create"
+  | "idea.edit"
+  | "contributions.edit"
+  | "standardization.edit"
+  | "etsi.edit"
+  | "documents.manage"
+  | "corp.check"
+  | "export"
+  | "inventions.delete";
+
+export interface Me extends User {
+  is_admin: boolean;
+  must_change_password: boolean;
+  permissions: Permission[];
+}
+
+export interface AuthStatus {
+  needs_setup: boolean;
+  setup_allowed: boolean;
+}
+
+export interface Role {
+  id: number;
+  name: string;
+  description: string | null;
+  permissions: Permission[];
+  is_builtin: boolean;
+}
+
+export interface PermissionInfo {
+  key: Permission;
+  label: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  display_name: string;
+  is_active: boolean;
+  is_admin: boolean;
+  role_id: number | null;
+  has_password: boolean;
+  must_change_password: boolean;
+  locked: boolean;
+  last_login_at: string | null;
 }
 
 export interface Release {

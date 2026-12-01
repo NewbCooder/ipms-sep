@@ -3,10 +3,13 @@ import { useApiMutation } from "../../api/hooks";
 import type { InventionDetail } from "../../api/types";
 import { Button, ErrorText } from "../../components/form";
 import { Card, DataTable, dash } from "../../components/ui";
+import { useAuth } from "../../auth";
 import { humanizeField } from "../../lib/labels";
 
 /** Compare with corporate IPMS. Differences are flagged for review; nothing is overwritten. */
 export function CorpCheckPanel({ inv }: { inv: InventionDetail }) {
+  const { can } = useAuth();
+  const allowed = can("corp.check");
   const check = useApiMutation(() => apiSend("POST", `/api/inventions/${inv.id}/corp-check`));
   const resolve = useApiMutation((id: number) => apiSend("POST", `/api/mismatches/${id}/resolve`));
 
@@ -16,8 +19,14 @@ export function CorpCheckPanel({ inv }: { inv: InventionDetail }) {
       aside={
         <Button
           size="sm"
-          disabled={!inv.irn_value || check.isPending}
-          title={inv.irn_value ? undefined : "Enter and save an Internal Reference Number first"}
+          disabled={!allowed || !inv.irn_value || check.isPending}
+          title={
+            !allowed
+              ? "Your role doesn't allow running the corporate check"
+              : inv.irn_value
+                ? undefined
+                : "Enter and save an Internal Reference Number first"
+          }
           onClick={() => check.mutate(undefined)}
         >
           {check.isPending ? "Checking…" : "Check against corporate IPMS"}
@@ -38,9 +47,11 @@ export function CorpCheckPanel({ inv }: { inv: InventionDetail }) {
                 humanizeField(m.field),
                 dash(m.local_value),
                 m.corporate_value ?? <span className="text-neutral-500">not found</span>,
-                <Button size="sm" variant="ghost" disabled={resolve.isPending} onClick={() => resolve.mutate(m.id)}>
-                  Mark reviewed
-                </Button>,
+                allowed ? (
+                  <Button size="sm" variant="ghost" disabled={resolve.isPending} onClick={() => resolve.mutate(m.id)}>
+                    Mark reviewed
+                  </Button>
+                ) : null,
               ])}
             />
           </>

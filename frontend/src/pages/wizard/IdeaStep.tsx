@@ -3,7 +3,8 @@ import { apiSend } from "../../api/client";
 import { useApiMutation, useUsers } from "../../api/hooks";
 import type { DecisionStatus, InventionDetail } from "../../api/types";
 import { Button, ErrorText, Field, Select, TextArea, TextInput, orNull } from "../../components/form";
-import { Card, IrnBadges } from "../../components/ui";
+import { Card, IrnBadges, NoPermission } from "../../components/ui";
+import { useAuth } from "../../auth";
 import { DECISION_STATUSES, DECISION_STATUS_LABELS } from "../../lib/labels";
 import { AttachmentsPanel } from "./AttachmentsPanel";
 import { CorpCheckPanel } from "./CorpCheckPanel";
@@ -54,6 +55,7 @@ export function IdeaStep({
   onSaved: (saved: InventionDetail, goNext: boolean) => void;
 }) {
   const users = useUsers();
+  const { can } = useAuth();
   const [form, setForm] = useState<IdeaForm>(() => initialForm(inv));
   const [errors, setErrors] = useState<Partial<Record<keyof IdeaForm, string>>>({});
   const [savedNote, setSavedNote] = useState(false);
@@ -98,6 +100,16 @@ export function IdeaStep({
       {u.display_name}
     </option>
   ));
+
+  if (inv && !can("idea.edit")) {
+    return (
+      <>
+        <NoPermission what="change the idea or patent families" />
+        <CorpCheckPanel inv={inv} />
+        <AttachmentsPanel inv={inv} />
+      </>
+    );
+  }
 
   return (
     <>

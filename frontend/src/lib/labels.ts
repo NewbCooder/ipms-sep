@@ -53,6 +53,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   delete: "Deleted",
   link: "Linked",
   unlink: "Unlinked",
+  export: "Exported",
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -65,6 +66,10 @@ export const ENTITY_LABELS: Record<string, string> = {
   CorpMismatch: "Corporate mismatch",
   Contribution: "Contribution",
   ChangeRequest: "Change request",
+  Attachment: "Document",
+  User: "User",
+  Role: "Role",
+  Export: "Excel export",
 };
 
 export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {

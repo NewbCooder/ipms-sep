@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useInventions, useMe, useReleases, useUsers } from "../api/hooks";
+import { useInventions, useReleases, useUsers } from "../api/hooks";
+import { useAuth, useMe } from "../auth";
 import { ExportButton } from "../components/ExportButton";
 import { StateMessage } from "../components/ui";
 import {
@@ -13,7 +14,6 @@ import {
   type PortfolioFilters,
   type SortKey,
 } from "../lib/filters";
-import { useCurrentUser } from "../user";
 import { FilterBar } from "./portfolio/FilterBar";
 import { PortfolioTable } from "./portfolio/PortfolioTable";
 
@@ -21,11 +21,11 @@ export function PortfolioPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { username } = useCurrentUser();
 
   const releases = useReleases();
   const users = useUsers();
-  const me = useMe(username);
+  const me = useMe();
+  const { can } = useAuth();
 
   const parsed = filtersFromParams(params);
   // A release code the backend doesn't know (e.g. an old bookmark) is ignored.
@@ -34,7 +34,7 @@ export function PortfolioPage() {
       ? { ...parsed, release: "" }
       : parsed;
 
-  const apiQuery = toApiQuery(filters, me.data?.id);
+  const apiQuery = toApiQuery(filters, me.id);
   const list = useInventions(apiQuery);
   const all = useInventions({});
 
@@ -65,8 +65,6 @@ export function PortfolioPage() {
 
   const filterCount = activeFilterCount(filters);
   const total = all.data?.length;
-  // "Assigned to me" can't be applied until we know who "me" is.
-  const waitingForMe = filters.mine && !me.data;
   const linkState = { from: location.search };
 
   return (
@@ -75,7 +73,7 @@ export function PortfolioPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-neutral-500" aria-live="polite">
-            {list.data && total !== undefined && !waitingForMe
+            {list.data && total !== undefined
               ? filterCount
                 ? `${list.data.length} of ${total} inventions`
                 : `${total} inventions`
@@ -92,13 +90,15 @@ export function PortfolioPage() {
               Clear filters ({filterCount})
             </button>
           )}
-          <ExportButton path="/api/export.xlsx" params={apiQuery} />
-          <Link
-            to="/inventions/new"
-            className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
-          >
-            + New invention
-          </Link>
+          {can("export") && <ExportButton path="/api/export.xlsx" params={apiQuery} />}
+          {can("inventions.create") && (
+            <Link
+              to="/inventions/new"
+              className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
+            >
+              + New invention
+            </Link>
+          )}
         </div>
       </div>
 
@@ -106,7 +106,7 @@ export function PortfolioPage() {
 
       {list.isError ? (
         <StateMessage kind="error">{list.error.message}</StateMessage>
-      ) : list.isPending || waitingForMe ? (
+      ) : list.isPending ? (
         <StateMessage kind="loading">Loading inventions…</StateMessage>
       ) : rows.length === 0 ? (
         <StateMessage kind="empty">

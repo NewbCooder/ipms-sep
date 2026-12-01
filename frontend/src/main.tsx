@@ -5,7 +5,8 @@ import { BrowserRouter } from "react-router";
 import App from "./App";
 import { ApiError } from "./api/client";
 import "./index.css";
-import { UserProvider } from "./user";
+import { AuthProvider } from "./auth";
+import { AuthGate } from "./pages/auth/AuthScreens";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,9 +22,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <UserProvider>
-          <App />
-        </UserProvider>
+        <AuthProvider>
+          <AuthGate>
+            <App />
+          </AuthGate>
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

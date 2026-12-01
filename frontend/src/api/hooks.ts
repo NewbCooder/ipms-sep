@@ -43,10 +43,6 @@ export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<User[]>("/api/users") });
 }
 
-export function useMe(username: string) {
-  return useQuery({ queryKey: ["me", username], queryFn: () => apiGet<User>("/api/me") });
-}
-
 export function useInventions(query: Record<string, string>) {
   return useQuery({
     queryKey: ["inventions", query],

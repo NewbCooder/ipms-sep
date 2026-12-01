@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
-import { Link, useLocation, useParams } from "react-router";
-import { ApiError, downloadUrl } from "../api/client";
-import { useInvention, useInventionHistory, useUsers } from "../api/hooks";
-import type { AuditEntry, InventionDetail, PatentFamily } from "../api/types";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { ApiError, apiSend, downloadUrl } from "../api/client";
+import { useApiMutation, useInvention, useInventionHistory, useUsers } from "../api/hooks";
+import type { AuditEntry, InventionDetail, PatentFamily, Permission } from "../api/types";
+import { useAuth } from "../auth";
 import { ExportButton } from "../components/ExportButton";
+import { Button, ErrorText } from "../components/form";
 import { Badge, Card, DataTable, Empty, IrnBadges, StateMessage, dash } from "../components/ui";
 import {
   ATTACHMENT_KIND_LABELS,
@@ -124,6 +126,45 @@ function History({ inventionId, userName }: { inventionId: number; userName: (id
   );
 }
 
+const EDIT_PERMISSIONS: Permission[] = [
+  "idea.edit", "contributions.edit", "standardization.edit", "etsi.edit", "documents.manage", "corp.check",
+];
+
+/** Export / Edit / Delete, each shown only to people whose role allows it. */
+function DetailActions({ inv }: { inv: InventionDetail }) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const remove = useApiMutation(() => apiSend("DELETE", `/api/inventions/${inv.id}`));
+  const confirmDelete = () => {
+    const ok = window.confirm(
+      `Delete ${inv.irn_display} "${inv.title}" with all its families, mappings, declarations and documents? ` +
+        "This can't be undone (the history keeps a record of it).",
+    );
+    if (ok) remove.mutate(undefined, { onSuccess: () => navigate("/") });
+  };
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex items-center gap-2">
+        {can("inventions.delete") && (
+          <Button variant="danger" onClick={confirmDelete} disabled={remove.isPending}>
+            Delete
+          </Button>
+        )}
+        {can("export") && <ExportButton path={`/api/inventions/${inv.id}/export.xlsx`} label="Export" />}
+        {EDIT_PERMISSIONS.some(can) && (
+          <Link
+            to={`/inventions/${inv.id}/edit/1`}
+            className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
+          >
+            Edit
+          </Link>
+        )}
+      </div>
+      <ErrorText error={remove.error} />
+    </div>
+  );
+}
+
 function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number | null) => string }) {
   return (
     <div className="space-y-5">
@@ -151,15 +192,7 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
               </dd>
             </div>
           </dl>
-          <div className="flex items-center gap-2">
-            <ExportButton path={`/api/inventions/${inv.id}/export.xlsx`} label="Export" />
-            <Link
-              to={`/inventions/${inv.id}/edit/1`}
-              className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
-            >
-              Edit
-            </Link>
-          </div>
+          <DetailActions inv={inv} />
         </div>
         {inv.description && <p className="mt-3 max-w-3xl text-sm text-neutral-600">{inv.description}</p>}
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">

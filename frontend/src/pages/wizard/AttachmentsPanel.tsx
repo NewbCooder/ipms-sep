@@ -4,6 +4,7 @@ import { useApiMutation, useUsers } from "../../api/hooks";
 import type { AttachmentKind, InventionDetail } from "../../api/types";
 import { Button, ErrorText, Select } from "../../components/form";
 import { Card, DataTable, Empty } from "../../components/ui";
+import { useAuth } from "../../auth";
 import { ATTACHMENT_KIND_LABELS, formatDate, formatSize } from "../../lib/labels";
 
 const KINDS = Object.keys(ATTACHMENT_KIND_LABELS) as AttachmentKind[];
@@ -11,6 +12,8 @@ export const ACCEPTED_FILES = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.
 
 export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
   const users = useUsers();
+  const { can } = useAuth();
+  const manage = can("documents.manage");
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<AttachmentKind>("disclosure");
   const [dragging, setDragging] = useState(false);
@@ -50,6 +53,10 @@ export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
           Development machine: upload made-up test documents only. PDF, Office files, images, text or ZIP, up to 25 MB.
         </p>
 
+        {!manage && (
+          <p className="text-sm text-neutral-600">You can download documents, but your role doesn't allow uploading or deleting them.</p>
+        )}
+        {manage && (
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -89,6 +96,7 @@ export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
           </label>
           {upload.isPending && <span className="text-sm text-neutral-600">Uploading…</span>}
         </div>
+        )}
 
         <ErrorText error={upload.error ?? change.error} />
 
@@ -100,6 +108,7 @@ export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
                 {a.filename}
               </a>,
               <Select
+                disabled={!manage}
                 aria-label={`Type of ${a.filename}`}
                 value={a.kind}
                 onChange={(e) => change.mutate({ id: a.id, method: "PATCH", body: { kind: e.target.value } })}
@@ -115,15 +124,17 @@ export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
               <span className="whitespace-nowrap text-neutral-600">
                 {formatDate(a.created_at)} · {userName(a.uploaded_by_id)}
               </span>,
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  window.confirm(`Delete ${a.filename}?`) && change.mutate({ id: a.id, method: "DELETE" })
-                }
-              >
-                Delete
-              </Button>,
+              manage ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    window.confirm(`Delete ${a.filename}?`) && change.mutate({ id: a.id, method: "DELETE" })
+                  }
+                >
+                  Delete
+                </Button>
+              ) : null,
             ])}
           />
         ) : (

@@ -1,5 +1,23 @@
 import { vi } from "vitest";
-import type { AuditEntry, InventionDetail, InventionSummary, Release, User } from "../api/types";
+import type { AuditEntry, InventionDetail, InventionSummary, Me, Permission, Release, User } from "../api/types";
+
+export const ALL_PERMISSIONS: Permission[] = [
+  "inventions.create", "idea.edit", "contributions.edit", "standardization.edit", "etsi.edit",
+  "documents.manage", "corp.check", "export", "inventions.delete",
+];
+
+/** The signed-in user in tests: the admin unless a test says otherwise. */
+export function meAs(permissions: Permission[] = ALL_PERMISSIONS, extra: Partial<Me> = {}): Me {
+  return {
+    id: 1,
+    username: "dev.user",
+    display_name: "Dev User",
+    is_admin: permissions === ALL_PERMISSIONS,
+    must_change_password: false,
+    permissions,
+    ...extra,
+  };
+}
 
 export const releases: Release[] = [
   { id: 1, code: "Rel-17", name: "Release 17", sort_order: 0 },
@@ -171,7 +189,7 @@ export function mockBackend(overrides: Record<string, RouteValue> = {}) {
   const routes: Record<string, RouteValue> = {
     "/api/releases": releases,
     "/api/users": users,
-    "/api/me": users[0],
+    "/api/me": meAs(),
     "/api/inventions": inventions,
     "/api/inventions/1": detail,
     "/api/inventions/1/history": history,
@@ -194,7 +212,7 @@ export function mockBackend(overrides: Record<string, RouteValue> = {}) {
       return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
     }
     const value = routes[key];
-    if (value instanceof Response) return value;
+    if (value instanceof Response) return value.clone(); // a body can only be read once
     const data = typeof value === "function" ? (value as (b: unknown) => unknown)(body) : value;
     return new Response(JSON.stringify(data), { status: 200 });
   });

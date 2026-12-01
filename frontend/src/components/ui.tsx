@@ -98,3 +98,12 @@ export function DataTable({ headers, rows }: { headers: string[]; rows: ReactNod
 }
 
 export const dash = (value: string | null | undefined) => (value ? value : "—");
+
+/** Shown in place of a form when the signed-in user's role doesn't allow the change. */
+export function NoPermission({ what }: { what: string }) {
+  return (
+    <div role="note" className="rounded-lg border border-neutral-200 bg-neutral-50 px-5 py-4 text-sm text-neutral-600">
+      You can view this, but your role doesn't allow you to {what}. Ask the admin if you need to.
+    </div>
+  );
+}

@@ -1,8 +1,9 @@
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useInvention } from "../../api/hooks";
-import type { InventionDetail } from "../../api/types";
+import type { InventionDetail, Permission } from "../../api/types";
+import { useAuth } from "../../auth";
 import { Button } from "../../components/form";
-import { StateMessage } from "../../components/ui";
+import { NoPermission, StateMessage } from "../../components/ui";
 import { EtsiStep } from "./EtsiStep";
 import { IdeaStep } from "./IdeaStep";
 import { SepStep } from "./SepStep";
@@ -10,7 +11,16 @@ import { ContributionsStep } from "./ContributionsStep";
 
 export const STEPS = ["Idea", "Contributions", "Standardization & SEP assessment", "ETSI reporting"] as const;
 
+/** The permission needed to change each step (1-based). */
+export const STEP_PERMISSIONS: Record<number, Permission> = {
+  1: "idea.edit",
+  2: "contributions.edit",
+  3: "standardization.edit",
+  4: "etsi.edit",
+};
+
 function StepBar({ current, inventionId }: { current: number; inventionId?: number }) {
+  const { can } = useAuth();
   return (
     <nav aria-label="Wizard steps">
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -31,6 +41,7 @@ function StepBar({ current, inventionId }: { current: number; inventionId?: numb
                 {n}
               </span>
               <span className="text-sm font-medium">{label}</span>
+              {!can(STEP_PERMISSIONS[n]) && <span className="ml-auto text-xs text-neutral-400">view only</span>}
             </>
           );
           return (
@@ -86,6 +97,8 @@ function StepNav({ inv, step }: { inv: InventionDetail; step: number }) {
 
 export function NewInventionPage() {
   const navigate = useNavigate();
+  const { can } = useAuth();
+  if (!can("inventions.create")) return <NoPermission what="create inventions" />;
   return (
     <div className="space-y-5">
       <div>
@@ -101,6 +114,7 @@ export function NewInventionPage() {
 }
 
 export function EditInventionPage() {
+  const { can } = useAuth();
   const params = useParams();
   const navigate = useNavigate();
   const inventionId = Number(params.id);
@@ -128,9 +142,10 @@ export function EditInventionPage() {
         {step === 1 && (
           <IdeaStep inv={inv} onSaved={(_saved, next) => next && navigate(`/inventions/${inv.id}/edit/2`)} />
         )}
-        {step === 2 && <ContributionsStep inv={inv} />}
-        {step === 3 && <SepStep inv={inv} />}
-        {step === 4 && <EtsiStep inv={inv} />}
+        {step === 2 && (can("contributions.edit") ? <ContributionsStep inv={inv} /> : <NoPermission what="change contributions" />)}
+        {step === 3 &&
+          (can("standardization.edit") ? <SepStep inv={inv} /> : <NoPermission what="change the standardization & SEP assessment" />)}
+        {step === 4 && (can("etsi.edit") ? <EtsiStep inv={inv} /> : <NoPermission what="change ETSI reporting" />)}
       </div>
       {step > 1 && <StepNav inv={inv} step={step} />}
     </div>
