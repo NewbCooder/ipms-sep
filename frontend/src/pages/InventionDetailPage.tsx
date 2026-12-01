@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { ApiError, downloadUrl } from "../api/client";
 import { useInvention, useInventionHistory, useUsers } from "../api/hooks";
 import type { AuditEntry, InventionDetail, PatentFamily } from "../api/types";
+import { ExportButton } from "../components/ExportButton";
 import { Badge, Card, DataTable, Empty, IrnBadges, StateMessage, dash } from "../components/ui";
 import {
   ATTACHMENT_KIND_LABELS,
@@ -150,12 +151,15 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
               </dd>
             </div>
           </dl>
-          <Link
-            to={`/inventions/${inv.id}/edit/1`}
-            className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
-          >
-            Edit
-          </Link>
+          <div className="flex items-center gap-2">
+            <ExportButton path={`/api/inventions/${inv.id}/export.xlsx`} label="Export" />
+            <Link
+              to={`/inventions/${inv.id}/edit/1`}
+              className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
+            >
+              Edit
+            </Link>
+          </div>
         </div>
         {inv.description && <p className="mt-3 max-w-3xl text-sm text-neutral-600">{inv.description}</p>}
         <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -264,7 +268,7 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
             headers={["TDoc", "Title", "Group", "Meeting", "Status", "Change requests"]}
             rows={inv.contributions.map((c) => [
               <span className="whitespace-nowrap font-mono">{c.tdoc_number}</span>,
-              c.title,
+              dash(c.title),
               dash(c.working_group),
               dash(c.meeting),
               dash(c.status),

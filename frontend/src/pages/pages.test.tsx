@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { inventions, mockBackend } from "../test/fixtures";
 import { renderApp } from "../test/render";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const inventionCalls = (calls: URL[]) => calls.filter((u) => u.pathname === "/api/inventions");
 
@@ -64,6 +67,53 @@ describe("Portfolio", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
     renderApp("/");
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not reach the backend/);
+  });
+});
+
+describe("Excel export", () => {
+  function stubDownloads() {
+    const createObjectURL = vi.fn(() => "blob:dummy");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    return { clicks };
+  }
+
+  const xlsx = (name: string) =>
+    new Response(new Blob(["dummy"]), {
+      status: 200,
+      headers: { "Content-Disposition": `attachment; filename="${name}"` },
+    });
+
+  it("exports the portfolio with the current filters", async () => {
+    const { clicks } = stubDownloads();
+    const { calls } = mockBackend({ "/api/export.xlsx": xlsx("IPMS-SEP_export_2026-12-01.xlsx") });
+    renderApp("/?decision_status=granted");
+    await screen.findByText("Dummy: Fast beam recovery signalling");
+
+    await userEvent.click(screen.getByRole("button", { name: "Export to Excel" }));
+    await waitFor(() => expect(clicks).toEqual(["IPMS-SEP_export_2026-12-01.xlsx"]));
+    const exportCall = calls.find((u) => u.pathname === "/api/export.xlsx")!;
+    expect(exportCall.searchParams.get("decision_status")).toBe("granted");
+  });
+
+  it("exports a single record from its detail page", async () => {
+    const { clicks } = stubDownloads();
+    mockBackend({ "/api/inventions/1/export.xlsx": xlsx("IPMS-SEP_IRN-DUMMY-0001_2026-12-01.xlsx") });
+    renderApp("/inventions/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    await waitFor(() => expect(clicks).toEqual(["IPMS-SEP_IRN-DUMMY-0001_2026-12-01.xlsx"]));
+  });
+
+  it("says so when the export fails", async () => {
+    stubDownloads();
+    mockBackend({ "/api/export.xlsx": new Response(JSON.stringify({ detail: "Boom" }), { status: 400 }) });
+    renderApp("/");
+    await screen.findByText("Dummy: Fast beam recovery signalling");
+    await userEvent.click(screen.getByRole("button", { name: "Export to Excel" }));
+    expect(await screen.findByText(/Export failed: Boom/)).toBeInTheDocument();
   });
 });
 

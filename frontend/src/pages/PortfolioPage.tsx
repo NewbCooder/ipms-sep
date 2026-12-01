@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useInventions, useMe, useReleases, useUsers } from "../api/hooks";
+import { ExportButton } from "../components/ExportButton";
 import { StateMessage } from "../components/ui";
 import {
   DEFAULT_FILTERS,
@@ -91,6 +92,7 @@ export function PortfolioPage() {
               Clear filters ({filterCount})
             </button>
           )}
+          <ExportButton path="/api/export.xlsx" params={apiQuery} />
           <Link
             to="/inventions/new"
             className="rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-dark"
