@@ -139,6 +139,12 @@ class ContributionUpdate(BaseModel):
     assignee_id: int | None = None
 
 
+class ChangeRequestBrief(ORM):
+    id: int
+    cr_number: str
+    spec_number: str
+
+
 class ContributionOut(ORM):
     id: int
     tdoc_number: str
@@ -149,6 +155,7 @@ class ContributionOut(ORM):
     owner_id: int | None
     assignee_id: int | None
     change_request_ids: list[int]
+    change_requests: list[ChangeRequestBrief]
 
 
 class ChangeRequestIn(BaseModel):
@@ -221,6 +228,7 @@ class ReleaseMappingOut(ORM):
     claim_chart_ref: str | None
     assessment_notes: str | None
     change_request_id: int | None
+    change_request: ChangeRequestBrief | None
 
 
 class ETSIDeclarationIn(BaseModel):
@@ -297,6 +305,7 @@ class InventionSummary(ORM):
     release_codes: list[str]
     has_candidate_sep: bool
     is_declared: bool
+    open_mismatch_count: int
     updated_at: datetime
 
 
@@ -318,6 +327,7 @@ class AuditOut(ORM):
     user_id: int | None
     entity_type: str
     entity_id: int
+    invention_id: int | None
     action: AuditAction
     field: str | None
     old_value: str | None

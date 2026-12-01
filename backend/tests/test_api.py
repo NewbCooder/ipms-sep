@@ -236,3 +236,62 @@ def test_resolving_a_mismatch_records_the_reviewer(client):
     resolved = client.post(f"/api/mismatches/{mismatch['id']}/resolve").json()
     assert resolved["resolved"] is True
     assert client.get(f"/api/inventions/{inv['id']}").json()["open_mismatches"] == []
+
+
+# --- Portfolio additions (module 2) ------------------------------------------------
+
+
+def test_list_shows_open_mismatch_count(client):
+    inv = make_invention(client, title="Wrong", irn_value="IRN-DUMMY-0002", decision_status="first_filing")
+    client.post(f"/api/inventions/{inv['id']}/corp-check")
+    row = client.get("/api/inventions").json()[0]
+    assert row["open_mismatch_count"] == 1
+
+
+def test_filter_by_owner_and_assignee(client):
+    me = client.get("/api/me").json()
+    other = client.get("/api/me", headers={"X-User": "someone.else"}).json()
+    mine = make_invention(client, title="Mine", assignee_id=me["id"])
+    theirs = make_invention(client, title="Theirs", owner_id=other["id"], assignee_id=other["id"])
+
+    def ids(**params):
+        return [i["id"] for i in client.get("/api/inventions", params=params).json()]
+
+    assert ids(assignee_id=me["id"]) == [mine["id"]]
+    assert ids(owner_id=other["id"]) == [theirs["id"]]
+
+
+def test_history_includes_child_records_even_after_delete(client, release_ids):
+    inv = make_invention(client)
+    family = client.post(f"/api/inventions/{inv['id']}/families", json={"application_number": "XX-1"}).json()
+    patent = client.post(f"/api/families/{family['id']}/patents", json={"office": "EP"}).json()
+    mapping = add_mapping(client, inv["id"], release_ids["Rel-18"], candidate="under_evaluation")
+    client.delete(f"/api/release-mappings/{mapping['id']}")
+    client.delete(f"/api/patents/{patent['id']}")
+
+    rows = client.get(f"/api/inventions/{inv['id']}/history").json()
+    seen = {(r["entity_type"], r["action"]) for r in rows}
+    assert ("Invention", "create") in seen
+    assert ("PatentFamily", "create") in seen
+    assert ("ReleaseMapping", "delete") in seen
+    assert ("Patent", "delete") in seen
+    assert all(r["invention_id"] == inv["id"] for r in rows)
+
+
+def test_history_includes_contribution_links(client):
+    inv = make_invention(client)
+    tdoc = client.post("/api/contributions", json={"tdoc_number": "R2-TEST-7", "title": "T"}).json()
+    client.put(f"/api/inventions/{inv['id']}/contributions/{tdoc['id']}")
+    client.delete(f"/api/inventions/{inv['id']}/contributions/{tdoc['id']}")
+    rows = client.get(f"/api/inventions/{inv['id']}/history").json()
+    label = f"Contribution#{tdoc['id']}"
+    assert any(r["action"] == "link" and r["new_value"] == label for r in rows)
+    assert any(r["action"] == "unlink" and r["old_value"] == label for r in rows)
+
+
+def test_detail_includes_cr_numbers(client, release_ids):
+    inv = make_invention(client)
+    cr = client.post("/api/change-requests", json={"cr_number": "0042", "spec_number": "38.300"}).json()
+    add_mapping(client, inv["id"], release_ids["Rel-18"], change_request_id=cr["id"])
+    detail = client.get(f"/api/inventions/{inv['id']}").json()
+    assert detail["release_mappings"][0]["change_request"]["cr_number"] == "0042"

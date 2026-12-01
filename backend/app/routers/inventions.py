@@ -1,7 +1,7 @@
 """Inventions and everything that hangs off them: families, patents, numbers,
 release mappings, ETSI declarations, contribution links and the corporate check."""
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import selectinload
 
@@ -11,6 +11,7 @@ from ..corpip.sync import check_invention
 from ..deps import DB, CurrentUser, apply_update, get_or_404
 from ..enums import CandidateSEP, DecisionStatus, IRNSource
 from ..models import (
+    AuditLog,
     Contribution,
     ETSIDeclaration,
     FamilyNumber,
@@ -35,6 +36,8 @@ def list_inventions(
     release: str | None = None,
     candidate_sep: CandidateSEP | None = None,
     declared: bool | None = None,
+    owner_id: int | None = None,
+    assignee_id: int | None = None,
     q: str | None = None,
 ):
     """Portfolio view. `release` and `candidate_sep` together must match the same mapping."""
@@ -43,11 +46,16 @@ def list_inventions(
         .options(
             selectinload(Invention.release_mappings).selectinload(ReleaseMapping.release),
             selectinload(Invention.etsi_declarations),
+            selectinload(Invention.mismatches),
         )
         .order_by(Invention.id)
     )
     if decision_status:
         stmt = stmt.where(Invention.decision_status == decision_status)
+    if owner_id is not None:
+        stmt = stmt.where(Invention.owner_id == owner_id)
+    if assignee_id is not None:
+        stmt = stmt.where(Invention.assignee_id == assignee_id)
 
     mapping_conds = []
     if release:
@@ -79,6 +87,19 @@ def create_invention(body: s.InventionCreate, db: DB, user: CurrentUser):
 @router.get("/inventions/{invention_id}", response_model=s.InventionDetail)
 def get_invention(invention_id: int, db: DB):
     return get_or_404(db, Invention, invention_id)
+
+
+@router.get("/inventions/{invention_id}/history", response_model=list[s.AuditOut])
+def invention_history(invention_id: int, db: DB, limit: int = Query(500, ge=1, le=2000)):
+    """Every audited change to this invention and its records, newest first (deleted records included)."""
+    get_or_404(db, Invention, invention_id)
+    stmt = (
+        select(AuditLog)
+        .where(AuditLog.invention_id == invention_id)
+        .order_by(AuditLog.id.desc())
+        .limit(limit)
+    )
+    return db.scalars(stmt).all()
 
 
 @router.patch("/inventions/{invention_id}", response_model=s.InventionDetail)

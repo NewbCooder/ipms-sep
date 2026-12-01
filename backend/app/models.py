@@ -147,6 +147,10 @@ class Invention(TimestampMixin, OwnershipMixin, Base):
     def open_mismatches(self) -> list["CorpMismatch"]:
         return [m for m in self.mismatches if not m.resolved]
 
+    @property
+    def open_mismatch_count(self) -> int:
+        return len(self.open_mismatches)
+
 
 class PatentFamily(TimestampMixin, Base):
     __tablename__ = "patent_families"
@@ -293,13 +297,19 @@ class ETSIDeclaration(TimestampMixin, Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_log"
-    __table_args__ = (Index("ix_audit_log_entity", "entity_type", "entity_id"),)
+    __table_args__ = (
+        Index("ix_audit_log_entity", "entity_type", "entity_id"),
+        Index("ix_audit_log_invention", "invention_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     entity_type: Mapped[str] = mapped_column(String(50))
     entity_id: Mapped[int]
+    # The invention this change belongs to, so its full history (including deleted
+    # child records) can be shown in one place. No foreign key: history outlives records.
+    invention_id: Mapped[int | None]
     action: Mapped[AuditAction] = mapped_column(enum_type(AuditAction))
     field: Mapped[str | None] = mapped_column(String(100))
     old_value: Mapped[str | None] = mapped_column(Text)
