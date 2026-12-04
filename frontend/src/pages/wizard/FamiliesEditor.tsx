@@ -4,7 +4,8 @@ import { useApiMutation } from "../../api/hooks";
 import type { FamilyNumberKind, InventionDetail, PatentFamily, PatentStatus } from "../../api/types";
 import { Button, ErrorText, Field, Select, TextInput, orNull } from "../../components/form";
 import { Card, DataTable, Empty, dash } from "../../components/ui";
-import { NUMBER_KIND_LABELS, PATENT_STATUS_LABELS, formatDate } from "../../lib/labels";
+import { FILING_ROLE_LABELS, NUMBER_KIND_LABELS, PATENT_STATUS_LABELS, formatDate } from "../../lib/labels";
+import { orderedFilings } from "../../lib/filings";
 
 const PATENT_STATUSES = Object.keys(PATENT_STATUS_LABELS) as PatentStatus[];
 const NUMBER_KINDS = Object.keys(NUMBER_KIND_LABELS) as FamilyNumberKind[];
@@ -13,9 +14,13 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
   const [app, setApp] = useState({
     application_number: family.application_number ?? "",
     filing_date: family.filing_date ?? "",
+    priority_date: family.priority_date ?? "",
     notes: family.notes ?? "",
   });
-  const [patent, setPatent] = useState({ office: "", kind: "", filing_date: "", status: "pending" as PatentStatus });
+  const emptyPatent = {
+    internal_file_number: "", office: "", kind: "", application_number: "", filing_date: "", status: "pending" as PatentStatus,
+  };
+  const [patent, setPatent] = useState(emptyPatent);
   const [number, setNumber] = useState({
     kind: "publication" as FamilyNumberKind,
     number: "",
@@ -34,7 +39,12 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
   return (
     <div className="space-y-4 rounded-md border border-neutral-200 p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Family {index + 1}</h3>
+        <h3 className="text-sm font-semibold">
+          Family {family.family_number ? <span className="font-mono">{family.family_number}</span> : index + 1}
+          {family.priority_date && (
+            <span className="ml-3 font-normal text-neutral-600">Priority date: {formatDate(family.priority_date)}</span>
+          )}
+        </h3>
         <Button
           size="sm"
           variant="danger"
@@ -45,7 +55,7 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
         </Button>
       </div>
 
-      <div className="grid items-end gap-3 md:grid-cols-4">
+      <div className="grid items-end gap-3 md:grid-cols-5">
         <Field label="Application number (from the patent office)" htmlFor={`${id}-app`}>
           <TextInput
             id={`${id}-app`}
@@ -63,6 +73,14 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
             onChange={(e) => setApp({ ...app, filing_date: e.target.value })}
           />
         </Field>
+        <Field label="Priority date" htmlFor={`${id}-prio`}>
+          <TextInput
+            id={`${id}-prio`}
+            type="date"
+            value={app.priority_date}
+            onChange={(e) => setApp({ ...app, priority_date: e.target.value })}
+          />
+        </Field>
         <Field label="Notes" htmlFor={`${id}-notes`}>
           <TextInput id={`${id}-notes`} value={app.notes} onChange={(e) => setApp({ ...app, notes: e.target.value })} />
         </Field>
@@ -73,6 +91,7 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
               run("PATCH", `/api/families/${family.id}`, {
                 application_number: orNull(app.application_number),
                 filing_date: app.filing_date || null,
+                priority_date: app.priority_date || null,
                 notes: orNull(app.notes),
               })
             }
@@ -83,13 +102,18 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
       </div>
 
       <div>
-        <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">Jurisdictions</h4>
+        <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
+          Filings (first filing, then subsequent filings)
+        </h4>
         {family.patents.length ? (
           <DataTable
-            headers={["Office", "Kind", "Filed", "Status", ""]}
-            rows={family.patents.map((p) => [
+            headers={["Filing", "Internal file no.", "Office", "Kind", "Application no.", "Filed", "Status", ""]}
+            rows={orderedFilings(family.patents).map((p) => [
+              p.filing_role ? FILING_ROLE_LABELS[p.filing_role] : "—",
+              <span className="font-mono">{dash(p.internal_file_number)}</span>,
               <span className="font-mono">{p.office}</span>,
               dash(p.kind),
+              <span className="font-mono">{dash(p.application_number)}</span>,
               formatDate(p.filing_date),
               <Select
                 aria-label={`Status of ${p.office}`}
@@ -109,9 +133,18 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
             ])}
           />
         ) : (
-          <Empty>No jurisdictions yet.</Empty>
+          <Empty>No filings yet.</Empty>
         )}
-        <div className="mt-2 grid items-end gap-2 sm:grid-cols-5">
+        <div className="mt-2 grid items-end gap-2 sm:grid-cols-7">
+          <Field label="Internal file no." htmlFor={`${id}-p-ifn`}>
+            <TextInput
+              id={`${id}-p-ifn`}
+              value={patent.internal_file_number}
+              onChange={(e) => setPatent({ ...patent, internal_file_number: e.target.value })}
+              className="font-mono"
+              maxLength={40}
+            />
+          </Field>
           <Field label="Office" htmlFor={`${id}-p-office`}>
             <TextInput
               id={`${id}-p-office`}
@@ -127,6 +160,15 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
               value={patent.kind}
               onChange={(e) => setPatent({ ...patent, kind: e.target.value })}
               placeholder="national, regional, PCT"
+            />
+          </Field>
+          <Field label="Application no." htmlFor={`${id}-p-app`}>
+            <TextInput
+              id={`${id}-p-app`}
+              value={patent.application_number}
+              onChange={(e) => setPatent({ ...patent, application_number: e.target.value })}
+              className="font-mono"
+              maxLength={50}
             />
           </Field>
           <Field label="Filed" htmlFor={`${id}-p-date`}>
@@ -157,16 +199,18 @@ function FamilyCard({ family, index }: { family: PatentFamily; index: number }) 
                 "POST",
                 `/api/families/${family.id}/patents`,
                 {
+                  internal_file_number: orNull(patent.internal_file_number),
                   office: patent.office.trim(),
                   kind: orNull(patent.kind),
+                  application_number: orNull(patent.application_number),
                   filing_date: patent.filing_date || null,
                   status: patent.status,
                 },
-                () => setPatent({ office: "", kind: "", filing_date: "", status: "pending" }),
+                () => setPatent(emptyPatent),
               )
             }
           >
-            Add jurisdiction
+            Add filing
           </Button>
         </div>
       </div>

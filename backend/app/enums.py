@@ -3,7 +3,7 @@ from enum import StrEnum
 
 class DecisionStatus(StrEnum):
     FIRST_FILING = "first_filing"
-    FULL_FILING = "full_filing"
+    SUBSEQUENT_FILING = "subsequent_filing"
     UNDER_REVIEW = "under_review"
     GRANTED = "granted"
     DECLINED = "declined"
@@ -47,6 +47,29 @@ class PatentStatus(StrEnum):
     REFUSED = "refused"
     LAPSED = "lapsed"
     WITHDRAWN = "withdrawn"
+    COMPLETED = "completed"  # e.g. PCT international phase finished
+
+
+class ActionOwner(StrEnum):
+    """Who has to act on an action item."""
+
+    IP_TEAM = "ip_team"
+    INVENTOR = "inventor"
+
+
+class ActionStatus(StrEnum):
+    OPEN = "open"
+    DONE = "done"
+
+
+class NoteSource(StrEnum):
+    IP_DBMS = "ip_dbms"  # imported from the IP DBMS export
+    MANUAL = "manual"
+
+
+class MismatchSource(StrEnum):
+    CORP_CHECK = "corp_check"
+    IP_DBMS_IMPORT = "ip_dbms_import"
 
 
 class AttachmentKind(StrEnum):
@@ -68,6 +91,8 @@ class Permission(StrEnum):
     CORP_CHECK = "corp.check"
     EXPORT = "export"
     INVENTIONS_DELETE = "inventions.delete"
+    IPDBMS_IMPORT = "ipdbms.import"
+    IP_TEAM = "ip_team"  # sees and closes the IP team's action items
 
 
 PERMISSION_LABELS = {
@@ -80,6 +105,8 @@ PERMISSION_LABELS = {
     Permission.CORP_CHECK: "Corporate IPMS check / mark mismatches reviewed",
     Permission.EXPORT: "Export to Excel",
     Permission.INVENTIONS_DELETE: "Delete inventions",
+    Permission.IPDBMS_IMPORT: "Import the IP DBMS Excel export",
+    Permission.IP_TEAM: "IP team: see and close the IP team's action items",
 }
 
 

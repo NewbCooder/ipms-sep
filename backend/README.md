@@ -1,6 +1,6 @@
 # IPMS-SEP backend
 
-FastAPI + SQLAlchemy + SQLite (v1). Development uses DUMMY data only.
+FastAPI + SQLAlchemy + SQLite (v1). Data comes from the IP DBMS Excel export (never commit it).
 
 ## First-time setup (Windows, from `backend/`)
 
@@ -8,7 +8,8 @@ FastAPI + SQLAlchemy + SQLite (v1). Development uses DUMMY data only.
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\alembic upgrade head      # create the database tables
-.venv\Scripts\python -m app.seed        # optional: load dummy demo data
+.venv\Scripts\python -m app.ipdbms "export.xlsx"           # preview an IP DBMS export
+.venv\Scripts\python -m app.ipdbms "export.xlsx" --commit  # import it (adds only what is new)
 ```
 
 ## Run
@@ -71,4 +72,5 @@ Edit `app/models.py`, then:
 | `app/security.py`, `app/routers/auth.py` | Passwords, sessions, sign-in |
 | `app/routers/admin.py`, `app/admin.py` | Admin API; admin command line |
 | `app/routers/` | API endpoints |
-| `app/seed.py` | Dummy demo data |
+| `app/ipdbms/` | IP DBMS Excel import (parse, then add-only / flag differences) |
+| `app/reference/action_rules.py` | Which IP DBMS tasks are action items, and for whom |

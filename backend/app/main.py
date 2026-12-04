@@ -11,7 +11,7 @@ from .db import SessionLocal
 from .local_users import sync_local_users
 from .security import sync_roles
 from .reference.releases import sync_releases
-from .routers import admin, attachments, auth, export, inventions, reference, standards
+from .routers import admin, attachments, auth, export, inventions, ipdbms, reference, standards
 from .rules import RuleViolation
 from .ui import mount_ui
 
@@ -58,6 +58,7 @@ app.include_router(inventions.router)
 app.include_router(standards.router)
 app.include_router(attachments.router)
 app.include_router(export.router)
+app.include_router(ipdbms.router)
 
 # Must come last: it answers every path the API doesn't.
 mount_ui(app)

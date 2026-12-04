@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { StateMessage } from "./components/ui";
+import { ImportPage } from "./pages/ImportPage";
 import { InventionDetailPage } from "./pages/InventionDetailPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { AdminPage } from "./pages/admin/AdminPage";
@@ -12,6 +13,7 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<PortfolioPage />} />
+        <Route path="/import" element={<ImportPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/admin/:tab" element={<AdminPage />} />
         <Route path="/account/password" element={<AccountPage />} />

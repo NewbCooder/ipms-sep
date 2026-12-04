@@ -9,8 +9,9 @@ traceability of Standard Essential Patents tied to 3GPP work.
 - AUMOVIO palette as ACCENT only: white/neutral content areas, orange
   for active step / primary buttons / highlights, gradient on the
   header/landing only. Never flood forms with orange.
-- Develop with DUMMY data only. No real IDF, patent, or claim-chart
-  data on this machine.
+- Development uses the real IP DBMS export (decided 2026-12-04; replaces
+  the earlier dummy-data-only rule). Real data stays OUT of git: *.xlsx and
+  the database are git-ignored, tests build made-up workbooks.
 
 ## Architecture
 - Web app with ONE central shared database. Not a per-user local DB.
@@ -35,13 +36,17 @@ Relationships (the chain above is logical, not strictly linear):
   (jurisdiction) it belongs to.
 
 Invention decision status (fixed list):
-First filing | Full filing | Under review | Granted | Declined | Abandoned
+First filing | Subsequent filing | Under review | Granted | Declined | Abandoned
+("Full filing" was renamed "Subsequent filing"; existing records migrated.)
 
 Identifiers:
 - Internal Reference Number: issued by corporate IPMS. Entered
   manually now, synced via API later. Primary key for export.
   Fields: value, source (manual|synced), verified (bool).
   Fallback "IRN pending" (tool's internal id) for pre-disclosure ideas.
+  = the IP DBMS invention disclosure number (e.g. 2030E00001 DE).
+- Additional Reference Number: free text next to the IRN (e.g. a partner's
+  file reference, IP DBMS "Additional file reference").
 - Application Number: allocated by IP office AT FILING. Blank until
   filed. Lives on PatentFamily.
 - Publication / grant / national-phase numbers: also on PatentFamily
@@ -66,6 +71,42 @@ Attachments:
   point to an uploaded file. Excel export lists file names, never embeds.
 
 Forms show Title and Internal Reference Number as separate, labelled fields.
+
+## IP DBMS import (Excel)
+- Source: IP DBMS export, sheet "Property right", one row per filing
+  (property right). Columns found by header text. Every column is stored:
+  invention (disclosure no. = IRN, disclosure title, inventors, lead
+  inventor, CSI and Tech Cluster labels, additional reference), family
+  (family no., priority date, claim 1, disclosure numbers), filing (internal
+  file no., office/kind from the file-number suffix, title as filed,
+  application no., filing date, workflow status, status, publication and
+  grant no./date, annuity, additional reference), linked standard version
+  -> release mapping, "Declared" -> ETSI declaration record, tasks -> notes.
+- First filing = the filing made on the family's priority date; all other
+  filings of the family are subsequent filings, linked under the family.
+- Upload in the app (Import from IP DBMS: preview, then import) or
+  `python -m app.ipdbms <file> [--commit]`. Matching: filing by internal
+  file number, family by family number, invention by family or IRN.
+- NEVER overwrite: new records and remarks are added, empty fields filled,
+  differing values flagged on the invention for review (use IP DBMS value /
+  keep this tool's value). Reviewed differences are not raised again.
+  Importing the same file twice adds nothing.
+- Decision status of new inventions follows from their filings (granted >
+  all ended = abandoned > subsequent filing > first filing); for existing
+  inventions a different suggestion is flagged, not applied.
+
+## Notes and action items
+- IP DBMS tasks become dated notes on their filing ("name / date / remark").
+- Rules in backend/app/reference/action_rules.py: informational tasks are
+  notes only; signature/declaration/assignment/examination-report tasks are
+  for the inventor; everything else for the IP team. Action items created
+  within 90 days of the import start open, older ones closed (the export
+  has no open/done flag).
+- Inventor items are shown to users whose display name matches an inventor
+  ("Last, First" = "First Last"); IP team items to roles with the "IP team"
+  permission. Portfolio shows "My action items" and open counts per
+  invention; the detail page highlights open items per filing.
+- Inventors and the IP team close their items; the owner can be switched.
 
 ## Corporate IPMS link
 - Build CorpIPLink as a single stubbed service (mock data now), the
@@ -111,7 +152,7 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
 
 ## Status
 - Module 1 (backend foundation) done: models, migrations, release list,
-  mock CorpIPLink, audit log, CRUD API, dummy seed, tests. See backend/README.md.
+  mock CorpIPLink, audit log, CRUD API, tests. See backend/README.md.
 - Owner/assignee live on Invention, Contribution and ChangeRequest; records
   under an Invention (families, mappings, declarations) inherit its owner.
 - Module 2 (portfolio view) done: frontend/ with portfolio list (filters and
@@ -152,6 +193,10 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   Each tester has their own local database: NOT the central DB yet.
 - The backend serves the built screens from desktop/ui (committed). After
   any frontend change run `npm run build:desktop` and commit desktop/ui.
+- Module 6 (IP DBMS import, filings, notes, action items) done. Dummy seed
+  removed; a new database starts empty and is filled by the import. New
+  permissions "ipdbms.import" and "ip_team" (built-in Editor gets them on a
+  NEW database; on an existing one the admin ticks them for the roles).
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.

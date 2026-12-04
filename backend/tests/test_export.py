@@ -6,6 +6,7 @@ DATA_SHEETS = [
     "Summary",
     "Inventions",
     "Patent Families",
+    "Notes & Action Items",
     "Standardization",
     "Release Assessments",
     "ETSI Declarations",
@@ -147,7 +148,7 @@ def test_formulas_typed_by_users_stay_text(client):
     make(client, title="=HYPERLINK(\"http://example.invalid\",\"click\")", description="+1+1")
     wb, _ = download(client, "/api/export.xlsx")
     ws = wb["Inventions"]
-    title_cell, desc_cell = ws["C2"], ws["D2"]
+    title_cell, desc_cell = ws["D2"], ws["E2"]
     assert title_cell.data_type == "s" and title_cell.value.startswith("=HYPERLINK")
     assert desc_cell.data_type == "s" and desc_cell.value == "+1+1"
 

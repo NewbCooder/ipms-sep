@@ -13,6 +13,9 @@ import { FamiliesEditor } from "./FamiliesEditor";
 interface IdeaForm {
   title: string;
   irn_value: string;
+  additional_reference: string;
+  inventors: string;
+  lead_inventor: string;
   description: string;
   decision_status: DecisionStatus;
   owner_id: string;
@@ -26,6 +29,9 @@ function initialForm(inv?: InventionDetail): IdeaForm {
   return {
     title: inv?.title ?? "",
     irn_value: inv?.irn_value ?? "",
+    additional_reference: inv?.additional_reference ?? "",
+    inventors: (inv?.inventors ?? []).join("; "),
+    lead_inventor: inv?.lead_inventor ?? "",
     description: inv?.description ?? "",
     decision_status: inv?.decision_status ?? "under_review",
     owner_id: inv?.owner_id?.toString() ?? "",
@@ -79,6 +85,9 @@ export function IdeaStep({
     const body = {
       title: form.title.trim(),
       irn_value: orNull(form.irn_value),
+      additional_reference: orNull(form.additional_reference),
+      inventors: form.inventors.split(";").map((n) => n.trim()).filter(Boolean),
+      lead_inventor: orNull(form.lead_inventor),
       description: orNull(form.description),
       decision_status: form.decision_status,
       owner_id: form.owner_id ? Number(form.owner_id) : null,
@@ -146,6 +155,43 @@ export function IdeaStep({
                 placeholder="IRN pending"
                 className="font-mono"
                 maxLength={50}
+              />
+            </Field>
+
+            <Field
+              label="Additional reference number"
+              htmlFor="idea-additional-ref"
+              hint="Any further reference, e.g. a partner's file reference."
+              className="md:col-start-3"
+            >
+              <TextInput
+                id="idea-additional-ref"
+                value={form.additional_reference}
+                onChange={(e) => set("additional_reference", e.target.value)}
+                className="font-mono"
+                maxLength={200}
+              />
+            </Field>
+
+            <Field
+              label="Inventors"
+              htmlFor="idea-inventors"
+              hint="As “Last, First”, separated by semicolons. Inventors see their action items."
+              className="md:col-span-2"
+            >
+              <TextInput
+                id="idea-inventors"
+                value={form.inventors}
+                onChange={(e) => set("inventors", e.target.value)}
+                placeholder="Doe, Jane; Roe, Rick"
+              />
+            </Field>
+            <Field label="Lead inventor" htmlFor="idea-lead">
+              <TextInput
+                id="idea-lead"
+                value={form.lead_inventor}
+                onChange={(e) => set("lead_inventor", e.target.value)}
+                maxLength={200}
               />
             </Field>
 

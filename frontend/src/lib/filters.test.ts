@@ -61,14 +61,18 @@ describe("sorting", () => {
     irn_value: irn,
     irn_source: "manual",
     irn_verified: false,
+    additional_reference: null,
     title,
     decision_status: "under_review",
+    lead_inventor: null,
     owner_id: null,
     assignee_id: null,
     release_codes: [],
     has_candidate_sep: false,
     is_declared: false,
     open_mismatch_count: 0,
+    open_ip_team_actions: 0,
+    open_inventor_actions: 0,
     updated_at: "2026-01-01T00:00:00",
   });
   const rows = [row(1, null, "b"), row(2, "IRN-2", "c"), row(3, "IRN-1", "a")];

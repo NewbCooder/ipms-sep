@@ -19,6 +19,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "irn", label: "Reference" },
   { key: "title", label: "Title" },
   { key: "decision", label: "Decision" },
+  { key: "actions", label: "Open actions" },
   { key: "releases", label: "Releases" },
   { key: "candidate", label: "Candidate SEP" },
   { key: "declared", label: "ETSI" },
@@ -64,6 +65,11 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
             <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer hover:bg-neutral-50">
               <td className="px-3 py-2.5 align-top">
                 <div className="whitespace-nowrap font-mono text-xs font-medium text-ink">{r.irn_display}</div>
+                {r.additional_reference && (
+                  <div className="mt-0.5 whitespace-nowrap font-mono text-xs text-neutral-500" title="Additional reference">
+                    {r.additional_reference}
+                  </div>
+                )}
                 <div className="mt-1">
                   <IrnBadges inv={r} />
                 </div>
@@ -77,9 +83,23 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
                 >
                   {r.title}
                 </Link>
+                {r.lead_inventor && <div className="mt-0.5 text-xs text-neutral-500">{r.lead_inventor}</div>}
               </td>
               <td className="whitespace-nowrap px-3 py-2.5 align-top">
                 <Badge>{DECISION_STATUS_LABELS[r.decision_status]}</Badge>
+              </td>
+              <td className="px-3 py-2.5 align-top">
+                <div className="flex flex-wrap gap-1">
+                  {r.open_ip_team_actions > 0 && (
+                    <Badge tone="brand" title="Open action items for the IP team">IP team {r.open_ip_team_actions}</Badge>
+                  )}
+                  {r.open_inventor_actions > 0 && (
+                    <Badge tone="warning" title="Open action items for the inventor">
+                      Inventor {r.open_inventor_actions}
+                    </Badge>
+                  )}
+                  {!r.open_ip_team_actions && !r.open_inventor_actions && <span className="text-neutral-400">—</span>}
+                </div>
               </td>
               <td className="px-3 py-2.5 align-top">
                 <div className="flex flex-wrap gap-1">

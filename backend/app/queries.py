@@ -7,7 +7,7 @@ from sqlalchemy import Select, and_, or_, select
 from sqlalchemy.orm import selectinload
 
 from .enums import CandidateSEP, DecisionStatus
-from .models import Invention, Release, ReleaseMapping
+from .models import Invention, Patent, PatentFamily, Release, ReleaseMapping
 
 
 @dataclass
@@ -33,6 +33,7 @@ def portfolio_query(f: PortfolioFilters) -> Select:
             selectinload(Invention.release_mappings).selectinload(ReleaseMapping.release),
             selectinload(Invention.etsi_declarations),
             selectinload(Invention.mismatches),
+            selectinload(Invention.open_action_items),
         )
         .order_by(Invention.id)
     )
@@ -56,5 +57,14 @@ def portfolio_query(f: PortfolioFilters) -> Select:
         stmt = stmt.where(has_decl if f.declared else ~has_decl)
     if f.q and f.q.strip():
         like = f"%{f.q.strip()}%"
-        stmt = stmt.where(or_(Invention.title.ilike(like), Invention.irn_value.ilike(like)))
+        stmt = stmt.where(or_(
+            Invention.title.ilike(like),
+            Invention.irn_value.ilike(like),
+            Invention.additional_reference.ilike(like),
+            Invention.lead_inventor.ilike(like),
+            Invention.families.any(PatentFamily.family_number.ilike(like)),
+            Invention.families.any(PatentFamily.patents.any(or_(
+                Patent.internal_file_number.ilike(like), Patent.application_number.ilike(like),
+            ))),
+        ))
     return stmt

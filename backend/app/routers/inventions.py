@@ -41,8 +41,15 @@ def list_inventions(db: DB, filters: Annotated[PortfolioFilters, Depends()]):
     return db.scalars(portfolio_query(filters)).all()
 
 
+def _clean_names(names: list[str] | None) -> list[str] | None:
+    if names is None:
+        return None
+    return list(dict.fromkeys(" ".join(n.split()) for n in names if n and n.strip()))
+
+
 @router.post("/inventions", dependencies=[require(P.INVENTIONS_CREATE)], response_model=s.InventionDetail, status_code=201)
 def create_invention(body: s.InventionCreate, db: DB, user: CurrentUser):
+    body.inventors = _clean_names(body.inventors)
     inv = Invention(**body.model_dump(), irn_source=IRNSource.MANUAL, irn_verified=False)
     if inv.owner_id is None:
         inv.owner_id = user.id
@@ -77,6 +84,8 @@ def invention_history(invention_id: int, db: DB, limit: int = Query(500, ge=1, l
 def update_invention(invention_id: int, body: s.InventionUpdate, db: DB):
     inv = get_or_404(db, Invention, invention_id)
     old_irn = inv.irn_value
+    if "inventors" in body.model_fields_set:
+        body.inventors = _clean_names(body.inventors) or []
     apply_update(inv, body)
     if inv.irn_value != old_irn:
         # A typed IRN is unverified until the next corporate check.

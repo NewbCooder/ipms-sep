@@ -21,3 +21,7 @@ backend/users.local.json
 
 # Uploaded documents
 backend/storage/
+
+# Excel files (IP DBMS exports hold real data; never commit them)
+*.xlsx
+*.xls

@@ -1,11 +1,14 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError, apiSend, downloadUrl } from "../api/client";
 import { useApiMutation, useInvention, useInventionHistory, useUsers } from "../api/hooks";
-import type { AuditEntry, InventionDetail, PatentFamily, Permission } from "../api/types";
+import type { ActionOwner, AuditEntry, InventionDetail, Note, Patent, PatentFamily, Permission } from "../api/types";
 import { useAuth } from "../auth";
 import { ExportButton } from "../components/ExportButton";
-import { Button, ErrorText } from "../components/form";
+import { Button, ErrorText, Field, Select, TextInput, orNull } from "../components/form";
+import { MismatchReview } from "../components/MismatchReview";
+import { ActionControls, NotesList } from "../components/notes";
+import { orderedFilings } from "../lib/filings";
 import { Badge, Card, DataTable, Empty, IrnBadges, StateMessage, dash } from "../components/ui";
 import {
   ATTACHMENT_KIND_LABELS,
@@ -13,6 +16,7 @@ import {
   CANDIDATE_SEP_LABELS,
   DECISION_STATUS_LABELS,
   ENTITY_LABELS,
+  FILING_ROLE_LABELS,
   MAPPING_TYPE_LABELS,
   NUMBER_KIND_LABELS,
   PATENT_STATUS_LABELS,
@@ -32,61 +36,260 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function FamilyBlock({ family, index }: { family: PatentFamily; index: number }) {
-  const officeOf = (patentId: number | null) => family.patents.find((p) => p.id === patentId)?.office;
+function FilingNotes({
+  patent,
+  notes,
+  inventors,
+  userName,
+}: {
+  patent: Patent;
+  notes: Note[];
+  inventors: string[];
+  userName: (id: number | null) => string;
+}) {
+  const open = notes.filter((n) => n.is_action && n.action_status === "open");
+  return (
+    <details open={open.length > 0} className="rounded-md border border-neutral-200 bg-white">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm">
+        <span className="font-mono font-medium">{patent.internal_file_number ?? patent.office}</span>
+        {patent.filing_role && <Badge tone="muted">{FILING_ROLE_LABELS[patent.filing_role]}</Badge>}
+        <span className="text-neutral-500">
+          {notes.length} note{notes.length === 1 ? "" : "s"}
+        </span>
+        {open.length > 0 && (
+          <Badge tone="brand">
+            {open.length} open action{open.length === 1 ? "" : "s"}
+          </Badge>
+        )}
+      </summary>
+      <div className="border-t border-neutral-100 px-3 py-2">
+        <NotesList notes={notes} inventors={inventors} userName={userName} />
+      </div>
+    </details>
+  );
+}
+
+function FamilyBlock({
+  family,
+  index,
+  inv,
+  userName,
+}: {
+  family: PatentFamily;
+  index: number;
+  inv: InventionDetail;
+  userName: (id: number | null) => string;
+}) {
+  const filings = orderedFilings(family.patents);
+  const numbersOf = (patentId: number) => family.numbers.filter((n) => n.patent_id === patentId);
+  const loose = family.numbers.filter((n) => n.patent_id === null);
+  const notesOf = (patentId: number) => inv.notes.filter((n) => n.patent_id === patentId);
   return (
     <div className="rounded-md border border-neutral-200 p-4">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-        <h3 className="text-sm font-semibold">Family {index + 1}</h3>
+        <h3 className="text-sm font-semibold">
+          Family {family.family_number ? <span className="font-mono">{family.family_number}</span> : index + 1}
+        </h3>
+        <span className="text-sm text-neutral-600">Priority date: {formatDate(family.priority_date)}</span>
         <span className="text-sm">
-          Application number:{" "}
+          First filing:{" "}
           {family.application_number ? (
             <span className="font-mono">{family.application_number}</span>
           ) : (
-            <span className="text-neutral-500">not filed yet</span>
+            <span className="text-neutral-500">{filings.length ? "not in the tool" : "not filed yet"}</span>
           )}
+          {family.filing_date && <span className="text-neutral-600"> · {formatDate(family.filing_date)}</span>}
         </span>
-        <span className="text-sm text-neutral-600">Filed: {formatDate(family.filing_date)}</span>
+        {family.disclosure_numbers && family.disclosure_numbers !== inv.irn_value && (
+          <span className="text-sm text-neutral-600">
+            Disclosures: <span className="font-mono">{family.disclosure_numbers}</span>
+          </span>
+        )}
       </div>
       {family.notes && <p className="mb-3 text-sm text-neutral-600">{family.notes}</p>}
+      {family.claim_1 && (
+        <details className="mb-3">
+          <summary className="cursor-pointer text-sm font-medium text-neutral-700">Claim 1</summary>
+          <p className="mt-1 max-h-72 overflow-auto whitespace-pre-line rounded bg-neutral-50 p-3 text-sm text-neutral-700">
+            {family.claim_1}
+          </p>
+        </details>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div>
-          <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">Jurisdictions</h4>
-          {family.patents.length ? (
-            <DataTable
-              headers={["Office", "Kind", "Filed", "Status"]}
-              rows={family.patents.map((p) => [
-                <span className="font-mono">{p.office}</span>,
-                dash(p.kind),
-                formatDate(p.filing_date),
-                <Badge tone={p.status === "granted" ? "success" : "neutral"}>{PATENT_STATUS_LABELS[p.status]}</Badge>,
-              ])}
-            />
-          ) : (
-            <Empty>No jurisdictions yet.</Empty>
-          )}
+      <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">Filings</h4>
+      {filings.length ? (
+        <DataTable
+          headers={["Filing", "Internal file no.", "Office", "Application no.", "Filed", "Numbers", "Status", "Next annuity"]}
+          rows={filings.map((p) => [
+            p.filing_role ? (
+              <Badge tone={p.filing_role === "first" ? "neutral" : "muted"}>{FILING_ROLE_LABELS[p.filing_role]}</Badge>
+            ) : (
+              "—"
+            ),
+            <span className="whitespace-nowrap font-mono">{dash(p.internal_file_number)}</span>,
+            <span className="whitespace-nowrap">
+              <span className="font-mono">{p.office}</span>
+              {p.kind && <span className="block text-xs text-neutral-500">{p.kind}</span>}
+            </span>,
+            <span className="whitespace-nowrap font-mono">{dash(p.application_number)}</span>,
+            <span className="whitespace-nowrap">{formatDate(p.filing_date)}</span>,
+            numbersOf(p.id).length ? (
+              <span className="flex flex-col">
+                {numbersOf(p.id).map((n) => (
+                  <span key={n.id} className="whitespace-nowrap">
+                    <span className="text-xs text-neutral-500">{NUMBER_KIND_LABELS[n.kind]}:</span>{" "}
+                    <span className="font-mono">{n.number}</span>
+                    {n.number_date && <span className="text-xs text-neutral-500"> ({formatDate(n.number_date)})</span>}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              "—"
+            ),
+            <span>
+              <Badge tone={p.status === "granted" ? "success" : "neutral"}>{PATENT_STATUS_LABELS[p.status]}</Badge>
+              {p.workflow_status && <span className="mt-0.5 block text-xs text-neutral-500">{p.workflow_status}</span>}
+            </span>,
+            p.next_annuity_due ? (
+              <span className="whitespace-nowrap">
+                {formatDate(p.next_annuity_due)}
+                {p.next_annuity && <span className="block text-xs text-neutral-500">{p.next_annuity}</span>}
+              </span>
+            ) : (
+              "—"
+            ),
+          ])}
+        />
+      ) : (
+        <Empty>No filings yet.</Empty>
+      )}
+      {loose.length > 0 && (
+        <p className="mt-2 text-sm text-neutral-600">
+          Other numbers:{" "}
+          {loose.map((n) => `${NUMBER_KIND_LABELS[n.kind]} ${n.number}`).join(", ")}
+        </p>
+      )}
+
+      {filings.some((p) => notesOf(p.id).length) && (
+        <div className="mt-4 space-y-2">
+          <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Notes by filing</h4>
+          {filings
+            .filter((p) => notesOf(p.id).length)
+            .map((p) => (
+              <FilingNotes key={p.id} patent={p} notes={notesOf(p.id)} inventors={inv.inventors} userName={userName} />
+            ))}
         </div>
-        <div>
-          <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
-            Publication / grant / national-phase numbers
-          </h4>
-          {family.numbers.length ? (
-            <DataTable
-              headers={["Type", "Number", "Office", "Date"]}
-              rows={family.numbers.map((n) => [
-                NUMBER_KIND_LABELS[n.kind],
-                <span className="font-mono">{n.number}</span>,
-                dash(n.office ?? officeOf(n.patent_id)),
-                formatDate(n.number_date),
-              ])}
-            />
-          ) : (
-            <Empty>No numbers yet.</Empty>
-          )}
-        </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+/** Add a note (optionally an action item for the IP team or the inventor) to the invention or one filing. */
+function AddNote({ inv }: { inv: InventionDetail }) {
+  const [form, setForm] = useState({ patent_id: "", name: "", description: "", owner: "" as "" | ActionOwner });
+  const save = useApiMutation(() =>
+    apiSend("POST", `/api/inventions/${inv.id}/notes`, {
+      patent_id: form.patent_id ? Number(form.patent_id) : null,
+      name: form.name.trim(),
+      description: orNull(form.description),
+      note_date: new Date().toISOString().slice(0, 10),
+      is_action: form.owner !== "",
+      action_owner: form.owner || null,
+    }),
+  );
+  const filings = inv.families.flatMap((f) => orderedFilings(f.patents));
+  return (
+    <form
+      className="grid items-end gap-2 md:grid-cols-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (form.name.trim()) save.mutate(undefined, { onSuccess: () => setForm({ ...form, name: "", description: "" }) });
+      }}
+    >
+      <Field label="Filing" htmlFor="note-filing">
+        <Select id="note-filing" value={form.patent_id} onChange={(e) => setForm({ ...form, patent_id: e.target.value })}>
+          <option value="">Whole invention</option>
+          {filings.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.internal_file_number ?? p.office}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Note" htmlFor="note-name" className="md:col-span-2">
+        <TextInput id="note-name" value={form.name} maxLength={500} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </Field>
+      <Field label="Remark" htmlFor="note-description" className="md:col-span-2">
+        <TextInput
+          id="note-description"
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+        />
+      </Field>
+      <Field label="Action item for" htmlFor="note-owner">
+        <Select
+          id="note-owner"
+          value={form.owner}
+          onChange={(e) => setForm({ ...form, owner: e.target.value as "" | ActionOwner })}
+        >
+          <option value="">No action (note only)</option>
+          <option value="ip_team">IP team</option>
+          <option value="inventor">Inventor</option>
+        </Select>
+      </Field>
+      <div className="md:col-span-6 flex items-center justify-end gap-2">
+        <ErrorText error={save.error} />
+        <Button type="submit" disabled={!form.name.trim() || save.isPending}>
+          Add note
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Every open action item of this invention, so nothing is missed in a long filing list. */
+function OpenActions({ inv }: { inv: InventionDetail }) {
+  const open = inv.notes.filter((n) => n.is_action && n.action_status === "open");
+  if (!open.length) return null;
+  const fileNo = new Map(inv.families.flatMap((f) => f.patents.map((p) => [p.id, p.internal_file_number ?? p.office])));
+  const groups: { owner: ActionOwner; title: string }[] = [
+    { owner: "inventor", title: "For the inventor" },
+    { owner: "ip_team", title: "For the IP team" },
+  ];
+  return (
+    <Card title={`Open action items (${open.length})`}>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {groups.map(({ owner, title }) => {
+          const items = open.filter((n) => n.action_owner === owner);
+          return (
+            <div key={owner}>
+              <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
+                {title} ({items.length})
+              </h3>
+              {items.length ? (
+                <ul className="divide-y divide-neutral-100">
+                  {items.map((n) => (
+                    <li key={n.id} className="flex flex-wrap items-start justify-between gap-2 border-l-4 border-brand py-2 pl-3">
+                      <div className="min-w-0 flex-1 text-sm">
+                        <div>
+                          <span className="text-xs text-neutral-500">{formatDate(n.note_date)}</span>{" "}
+                          {n.patent_id && <span className="font-mono text-xs">{fileNo.get(n.patent_id)}</span>}{" "}
+                          <span className="font-medium">{n.name}</span>
+                        </div>
+                        {n.description && <p className="whitespace-pre-line text-neutral-600">{n.description}</p>}
+                      </div>
+                      <ActionControls note={n} inventors={inv.inventors} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>None.</Empty>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
@@ -166,6 +369,7 @@ function DetailActions({ inv }: { inv: InventionDetail }) {
 }
 
 function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number | null) => string }) {
+  const { can } = useAuth();
   return (
     <div className="space-y-5">
       <div className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
@@ -181,6 +385,12 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
               <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">Internal Reference Number</dt>
               <dd className="mt-1 space-y-1">
                 <div className="font-mono text-sm font-medium">{inv.irn_display}</div>
+                {inv.additional_reference && (
+                  <div className="text-sm">
+                    <span className="text-xs text-neutral-500">Additional reference: </span>
+                    <span className="font-mono">{inv.additional_reference}</span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-1">
                   <IrnBadges inv={inv} />
                   {inv.irn_value && (
@@ -202,28 +412,46 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
           <Meta label="Owner">{userName(inv.owner_id)}</Meta>
           <Meta label="Assignee">{userName(inv.assignee_id)}</Meta>
           <Meta label="Last updated">{formatDate(inv.updated_at)}</Meta>
+          <div className="col-span-2">
+            <Meta label="Inventors">
+              {inv.inventors.length
+                ? inv.inventors.map((name, i) => (
+                    <span key={name}>
+                      {i > 0 && "; "}
+                      {name === inv.lead_inventor ? <span className="font-medium">{name} (lead)</span> : name}
+                    </span>
+                  ))
+                : dash(inv.lead_inventor)}
+            </Meta>
+          </div>
+          {(inv.csi_labels || inv.tech_cluster_1 || inv.tech_cluster_2 || inv.tech_cluster_3) && (
+            <div className="col-span-2">
+              <Meta label="Classification">
+                <span className="block">{inv.csi_labels}</span>
+                <span className="block text-neutral-600">
+                  {[inv.tech_cluster_1, inv.tech_cluster_2, inv.tech_cluster_3].filter(Boolean).join(" › ")}
+                </span>
+              </Meta>
+            </div>
+          )}
         </dl>
       </div>
 
       {inv.open_mismatches.length > 0 && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-5">
-          <h2 className="text-sm font-semibold text-amber-900">Differs from corporate IPMS — needs review</h2>
+          <h2 className="text-sm font-semibold text-amber-900">
+            Differs from corporate IPMS / the IP DBMS export — needs review ({inv.open_mismatches.length})
+          </h2>
           <p className="mt-1 text-sm text-amber-900/80">
-            Nothing here has been changed automatically. Compare and correct where needed.
+            Nothing here has been changed automatically. Take the IP DBMS value, or keep this tool's value.
           </p>
-          <div className="mt-3">
-            <DataTable
-              headers={["Field", "In this tool", "In corporate IPMS", "Detected"]}
-              rows={inv.open_mismatches.map((m) => [
-                humanizeField(m.field),
-                dash(m.local_value),
-                m.corporate_value ?? <span className="text-neutral-500">not found</span>,
-                formatDate(m.detected_at),
-              ])}
-            />
+          <div className="mt-3 max-h-[32rem] overflow-auto rounded bg-white">
+            <MismatchReview mismatches={inv.open_mismatches} />
           </div>
         </div>
       )}
+
+      <OpenActions inv={inv} />
 
       <Card title="Related disclosure">
         {inv.related_to_existing ? (
@@ -283,15 +511,26 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
         )}
       </Card>
 
-      <Card title="Patent families">
+      <Card title="Patent families, filings and notes">
         {inv.families.length ? (
           <div className="space-y-4">
             {inv.families.map((f, i) => (
-              <FamilyBlock key={f.id} family={f} index={i} />
+              <FamilyBlock key={f.id} family={f} index={i} inv={inv} userName={userName} />
             ))}
           </div>
         ) : (
           <Empty>No patent family yet.</Empty>
+        )}
+        {inv.notes.some((n) => n.patent_id === null) && (
+          <div className="mt-4 space-y-1">
+            <h4 className="text-xs font-medium uppercase tracking-wide text-neutral-500">Notes on the whole invention</h4>
+            <NotesList notes={inv.notes.filter((n) => n.patent_id === null)} inventors={inv.inventors} userName={userName} />
+          </div>
+        )}
+        {can("idea.edit") && (
+          <div className="mt-4 border-t border-neutral-100 pt-4">
+            <AddNote inv={inv} />
+          </div>
         )}
       </Card>
 

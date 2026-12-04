@@ -132,7 +132,7 @@ function Set-Shortcuts {
 
 Write-Host ''
 Write-Host '  IPMS-SEP (test version)' -ForegroundColor White
-Write-Host '  Development build with DUMMY data only. Do not enter real invention data.' -ForegroundColor Yellow
+Write-Host '  Test version. Your data stays in this copy on this PC.' -ForegroundColor Yellow
 Write-Host ''
 
 New-Item -ItemType Directory -Force -Path $Logs | Out-Null
@@ -175,18 +175,13 @@ if (Test-Server) {
         Set-Content -Path $stamp -Value $hash
     }
 
-    # 2. Database (created on first run with dummy data; updated after a new version)
-    $newDatabase = -not (Test-Path $Database)
+    # 2. Database (created empty on first run; updated after a new version).
+    #    Data comes in through "Import from IP DBMS" in the app.
     Push-Location $Backend
     try {
         $dbLog = Join-Path $Logs 'database.log'
         $code = Invoke-Logged $VenvPy @('-m', 'alembic', 'upgrade', 'head') $dbLog
         if ($code -ne 0) { Stop-WithProblem 'Updating the database failed. Details: database.log' }
-        if ($newDatabase) {
-            Say 'Loading dummy demo data...'
-            $code = Invoke-Logged $VenvPy @('-m', 'app.seed') $dbLog -Append
-            if ($code -ne 0) { Stop-WithProblem 'Loading the demo data failed. Details: database.log' }
-        }
     } finally {
         Pop-Location
     }

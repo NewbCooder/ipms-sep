@@ -14,6 +14,22 @@ describe("Step 1: Idea", () => {
     expect(screen.getByLabelText("Internal Reference Number")).toBeInTheDocument();
   });
 
+  it("saves the additional reference number and the inventors", async () => {
+    const { writes } = mockBackend({ "POST /api/inventions": { ...detail, id: 1 } });
+    renderApp("/inventions/new");
+    await userEvent.type(await screen.findByLabelText(/^Title/), "Dummy: new idea");
+    await userEvent.type(screen.getByLabelText("Additional reference number"), "PARTNER REF: 9");
+    await userEvent.type(screen.getByLabelText("Inventors"), "Doe, Jane;  Roe, Rick ;");
+    await userEvent.selectOptions(screen.getByLabelText("Decision status"), "subsequent_filing");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({
+      additional_reference: "PARTNER REF: 9",
+      inventors: ["Doe, Jane", "Roe, Rick"],
+      decision_status: "subsequent_filing",
+    });
+  });
+
   it("asks for a title before creating anything", async () => {
     const { writes } = mockBackend();
     renderApp("/inventions/new");

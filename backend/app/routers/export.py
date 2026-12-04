@@ -6,12 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from ..deps import CurrentUser, DB, get_or_404, require
 from ..enums import Permission as P
 from ..enums import AuditAction
 from ..export import build_workbook
-from ..models import AuditLog, Invention, User, utcnow
+from ..models import AuditLog, FilingNote, Invention, Patent, PatentFamily, User, utcnow
 from ..queries import PortfolioFilters, portfolio_query
 
 router = APIRouter(prefix="/api", tags=["export"])
@@ -54,7 +55,15 @@ def _users(db: DB) -> dict[int, str]:
 @router.get("/export.xlsx", dependencies=[require(P.EXPORT)])
 def export_portfolio(db: DB, user: CurrentUser, filters: Annotated[PortfolioFilters, Depends()]):
     """The portfolio as Excel, with exactly the same filters as the list view."""
-    inventions = list(db.scalars(portfolio_query(filters)).all())
+    # Loaded in a few queries rather than one per record: a full export touches everything.
+    stmt = portfolio_query(filters).options(
+        selectinload(Invention.notes).selectinload(FilingNote.patent),
+        selectinload(Invention.families).selectinload(PatentFamily.patents).selectinload(Patent.family),
+        selectinload(Invention.families).selectinload(PatentFamily.numbers),
+        selectinload(Invention.attachments),
+        selectinload(Invention.contributions),
+    )
+    inventions = list(db.scalars(stmt).all())
     active = filters.active()
     content = build_workbook(
         inventions,

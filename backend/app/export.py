@@ -21,7 +21,7 @@ from .models import Attachment, Invention, utcnow
 
 LABELS = {
     "first_filing": "First filing",
-    "full_filing": "Full filing",
+    "subsequent_filing": "Subsequent filing",
     "under_review": "Under review",
     "granted": "Granted",
     "declined": "Declined",
@@ -40,6 +40,15 @@ LABELS = {
     "refused": "Refused",
     "lapsed": "Lapsed",
     "withdrawn": "Withdrawn",
+    "completed": "Completed",
+    "first": "First filing",
+    "subsequent": "Subsequent filing",
+    "ip_team": "IP team",
+    "inventor": "Inventor",
+    "open": "Open",
+    "done": "Done",
+    "ip_dbms": "IP DBMS",
+    "manual": "Entered in this tool",
 }
 
 # A cell starting with one of these could be read by Excel as a formula.
@@ -136,22 +145,34 @@ def build_workbook(
     about.title = "About"
 
     summary = Sheet(wb, "Summary", [
-        ("Internal Reference Number", 24), ("IRN status", 12), ("Title", 40), ("Decision status", 15),
-        ("Owner", 18), ("Assignee", 18), ("Release", 10), ("Candidate SEP", 17), ("Mapping type", 12),
+        ("Internal Reference Number", 24), ("IRN status", 12), ("Additional reference", 20), ("Title", 40),
+        ("Decision status", 15), ("Owner", 18), ("Assignee", 18), ("Release", 10), ("Candidate SEP", 17), ("Mapping type", 12),
         ("TS", 10), ("Version", 10), ("Clause", 10), ("CR", 16), ("Claim chart", 28), ("ETSI declared", 12),
         ("Declaration numbers", 22), ("FRAND", 8), ("Declaration scope", 16), ("Application numbers", 24),
         ("Open corporate mismatches", 14),
     ])
     inv_sheet = Sheet(wb, "Inventions", [
-        ("Internal Reference Number", 24), ("IRN status", 12), ("Title", 40), ("Description", 50),
-        ("Decision status", 15), ("Owner", 18), ("Assignee", 18), ("Related to existing disclosure", 14),
+        ("Internal Reference Number", 24), ("IRN status", 12), ("Additional reference", 20), ("Title", 40),
+        ("Description", 50), ("Decision status", 15), ("Inventors", 36), ("Lead inventor", 20),
+        ("CSI labels", 30), ("Tech cluster (1st level)", 30), ("Tech cluster (2nd level)", 24),
+        ("Tech cluster (3rd level)", 30), ("Owner", 18), ("Assignee", 18), ("Related to existing disclosure", 14),
         ("Existing disclosure number", 22), ("Linked invention in this tool", 24), ("What is new", 50),
         ("Application numbers", 24), ("Publication numbers", 24), ("Grant numbers", 24),
-        ("National-phase numbers", 24), ("Documents", 40), ("Created (UTC)", 17), ("Updated (UTC)", 17),
+        ("National-phase numbers", 24), ("Documents", 40), ("Open IP team actions", 12),
+        ("Open inventor actions", 12), ("Created (UTC)", 17), ("Updated (UTC)", 17),
     ])
     families = Sheet(wb, "Patent Families", [
-        ("Internal Reference Number", 24), ("Family", 8), ("Application number", 22), ("Family filing date", 14),
-        ("Office", 8), ("Kind", 12), ("Filed", 12), ("Status", 12), ("Numbers", 40),
+        ("Internal Reference Number", 24), ("Family", 8), ("Family number", 12), ("Priority date", 12),
+        ("Disclosure numbers", 22), ("Application number (first filing)", 22), ("Family filing date", 14),
+        ("Internal file number", 18), ("Filing", 16), ("Office", 8), ("Kind", 16), ("Application number", 20),
+        ("Filed", 12), ("Title as filed", 40), ("Status", 12), ("Workflow status", 30),
+        ("Additional reference", 20), ("Next annuity", 10), ("Next annuity due", 12), ("Numbers", 40),
+        ("Claim 1", 60),
+    ])
+    notes_sheet = Sheet(wb, "Notes & Action Items", [
+        ("Internal Reference Number", 24), ("Internal file number", 18), ("Date", 12), ("Note", 40),
+        ("Remark", 50), ("Action item", 10), ("Owner", 12), ("Status", 10), ("Closed by", 18),
+        ("Closed (UTC)", 17), ("Source", 14),
     ])
     standardization = Sheet(wb, "Standardization", [
         ("Internal Reference Number", 24), ("Title", 40), ("Release", 10), ("TS", 10), ("Version", 10),
@@ -193,7 +214,8 @@ def build_workbook(
             yes_no(any(d.frand_commitment for d in decls)) if decls else None,
             joined(label(d.scope) for d in decls),
         ]
-        head = [irn, irn_status(inv), inv.title, label(inv.decision_status), user(inv.owner_id), user(inv.assignee_id)]
+        head = [irn, irn_status(inv), inv.additional_reference, inv.title, label(inv.decision_status),
+                user(inv.owner_id), user(inv.assignee_id)]
 
         # Summary: one row per release (one row even when no release is assessed yet).
         for m in mappings or [None]:
@@ -207,28 +229,45 @@ def build_workbook(
                    m.clause, cr_text(m), chart_name]
                 + decl_cols
                 + [app_numbers, inv.open_mismatch_count],
-                links={14: chart_link} if chart_link else None,
+                links={15: chart_link} if chart_link else None,
             )
 
         inv_sheet.add([
-            irn, irn_status(inv), inv.title, inv.description, label(inv.decision_status), user(inv.owner_id),
+            irn, irn_status(inv), inv.additional_reference, inv.title, inv.description,
+            label(inv.decision_status), joined(inv.inventors or []), inv.lead_inventor, inv.csi_labels,
+            inv.tech_cluster_1, inv.tech_cluster_2, inv.tech_cluster_3, user(inv.owner_id),
             user(inv.assignee_id), yes_no(inv.related_to_existing), inv.related_disclosure_number,
             inv.related_invention.irn_display if inv.related_invention else None, inv.what_is_new,
             app_numbers, numbers_of("publication"), numbers_of("grant"), numbers_of("national_phase"),
-            joined(a.filename for a in inv.attachments), inv.created_at, inv.updated_at,
+            joined(a.filename for a in inv.attachments), inv.open_ip_team_actions, inv.open_inventor_actions,
+            inv.created_at, inv.updated_at,
         ])
 
         for n, fam in enumerate(inv.families, start=1):
             def numbers_text(nums) -> str | None:
                 return joined(f"{label(x.kind)}: {x.number}" for x in nums)
 
-            fam_head = [irn, n, fam.application_number, fam.filing_date]
-            for p in fam.patents:
+            fam_head = [irn, n, fam.family_number, fam.priority_date, fam.disclosure_numbers,
+                        fam.application_number, fam.filing_date]
+            # First filing first, then the subsequent filings in filing order.
+            ordered = sorted(fam.patents, key=lambda p: (p.filing_role != "first", p.filing_date or date.max, p.id))
+            for p in ordered:
                 own = [x for x in fam.numbers if x.patent_id == p.id]
-                families.add(fam_head + [p.office, p.kind, p.filing_date, label(p.status), numbers_text(own)])
+                families.add(fam_head + [
+                    p.internal_file_number, label(p.filing_role), p.office, p.kind, p.application_number,
+                    p.filing_date, p.title, label(p.status), p.workflow_status, p.additional_reference,
+                    p.next_annuity, p.next_annuity_due, numbers_text(own), fam.claim_1,
+                ])
             loose = [x for x in fam.numbers if x.patent_id is None]
             if loose or not fam.patents:
-                families.add(fam_head + [None, None, None, None, numbers_text(loose)])
+                families.add(fam_head + [None] * 12 + [numbers_text(loose), fam.claim_1])
+
+        for note in sorted(inv.notes, key=lambda x: (x.note_date or date.min, x.id)):
+            notes_sheet.add([
+                irn, note.patent.internal_file_number if note.patent else None, note.note_date, note.name,
+                note.description, yes_no(note.is_action), label(note.action_owner), label(note.action_status),
+                user(note.done_by_id), note.done_at, label(note.source),
+            ])
 
         for m in mappings:
             if m.ts_number or m.mapping_type or m.clause or m.claim_chart_attachment_id or m.claim_chart_ref:
@@ -250,7 +289,7 @@ def build_workbook(
             contributions.add([irn, c.tdoc_number, c.title, c.working_group, c.meeting, c.status,
                                joined(f"TS {cr.spec_number} CR{cr.cr_number}" for cr in c.change_requests)])
 
-    sheets = [summary, inv_sheet, families, standardization, assessments, declarations, contributions]
+    sheets = [summary, inv_sheet, families, notes_sheet, standardization, assessments, declarations, contributions]
     for sheet in sheets:
         sheet.finish()
 

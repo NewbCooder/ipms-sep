@@ -2,7 +2,7 @@
 
 export type DecisionStatus =
   | "first_filing"
-  | "full_filing"
+  | "subsequent_filing"
   | "under_review"
   | "granted"
   | "declined"
@@ -11,7 +11,11 @@ export type CandidateSEP = "yes" | "under_evaluation" | "not_essential" | "not_y
 export type MappingType = "full" | "partial";
 export type DeclarationScope = "full" | "partial" | "not_reported";
 export type FamilyNumberKind = "publication" | "grant" | "national_phase";
-export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn";
+export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn" | "completed";
+export type ActionOwner = "ip_team" | "inventor";
+export type ActionStatus = "open" | "done";
+export type NoteSource = "ip_dbms" | "manual";
+export type MismatchSource = "corp_check" | "ip_dbms_import";
 export type IRNSource = "manual" | "synced";
 export type AuditAction = "create" | "update" | "delete" | "link" | "unlink" | "export";
 export type AttachmentKind = "disclosure" | "claim_chart" | "declaration" | "other";
@@ -60,7 +64,9 @@ export type Permission =
   | "documents.manage"
   | "corp.check"
   | "export"
-  | "inventions.delete";
+  | "inventions.delete"
+  | "ipdbms.import"
+  | "ip_team";
 
 export interface Me extends User {
   is_admin: boolean;
@@ -112,23 +118,77 @@ export interface InventionSummary {
   irn_value: string | null;
   irn_source: IRNSource;
   irn_verified: boolean;
+  additional_reference: string | null;
   title: string;
   decision_status: DecisionStatus;
+  lead_inventor: string | null;
   owner_id: number | null;
   assignee_id: number | null;
   release_codes: string[];
   has_candidate_sep: boolean;
   is_declared: boolean;
   open_mismatch_count: number;
+  open_ip_team_actions: number;
+  open_inventor_actions: number;
   updated_at: string;
 }
 
 export interface Patent {
   id: number;
+  internal_file_number: string | null;
   office: string;
   kind: string | null;
+  title: string | null;
+  application_number: string | null;
   filing_date: string | null;
+  filing_role: "first" | "subsequent" | null;
   status: PatentStatus;
+  workflow_status: string | null;
+  additional_reference: string | null;
+  next_annuity: string | null;
+  next_annuity_due: string | null;
+}
+
+export interface Note {
+  id: number;
+  patent_id: number | null;
+  note_date: string | null;
+  name: string;
+  description: string | null;
+  source: NoteSource;
+  is_action: boolean;
+  action_owner: ActionOwner | null;
+  action_status: ActionStatus | null;
+  done_by_id: number | null;
+  done_at: string | null;
+}
+
+export interface ActionItem extends Note {
+  invention: InventionRef;
+  internal_file_number: string | null;
+}
+
+export interface MyActionItems {
+  is_ip_team: boolean;
+  inventor: ActionItem[];
+  ip_team: ActionItem[];
+}
+
+export interface ImportReport {
+  rows_read: number;
+  inventions_added: number;
+  families_added: number;
+  filings_added: number;
+  numbers_added: number;
+  release_links_added: number;
+  declarations_added: number;
+  notes_added: number;
+  action_items_opened: number;
+  fields_filled: number;
+  differences_flagged: number;
+  unchanged_filings: number;
+  warnings: string[];
+  committed: boolean;
 }
 
 export interface FamilyNumber {
@@ -142,8 +202,12 @@ export interface FamilyNumber {
 
 export interface PatentFamily {
   id: number;
+  family_number: string | null;
   application_number: string | null;
   filing_date: string | null;
+  priority_date: string | null;
+  disclosure_numbers: string | null;
+  claim_1: string | null;
   notes: string | null;
   patents: Patent[];
   numbers: FamilyNumber[];
@@ -196,6 +260,9 @@ export interface ETSIDeclaration {
 
 export interface Mismatch {
   id: number;
+  source: MismatchSource;
+  entity_type: string | null;
+  attribute: string | null;
   field: string;
   local_value: string | null;
   corporate_value: string | null;
@@ -206,6 +273,12 @@ export interface Mismatch {
 
 export interface InventionDetail extends InventionSummary {
   description: string | null;
+  inventors: string[];
+  csi_labels: string | null;
+  tech_cluster_1: string | null;
+  tech_cluster_2: string | null;
+  tech_cluster_3: string | null;
+  notes: Note[];
   related_to_existing: boolean;
   related_disclosure_number: string | null;
   what_is_new: string | null;

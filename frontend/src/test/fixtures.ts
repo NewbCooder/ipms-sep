@@ -1,9 +1,18 @@
 import { vi } from "vitest";
-import type { AuditEntry, InventionDetail, InventionSummary, Me, Permission, Release, User } from "../api/types";
+import type {
+  AuditEntry,
+  ImportReport,
+  InventionDetail,
+  InventionSummary,
+  Me,
+  Permission,
+  Release,
+  User,
+} from "../api/types";
 
 export const ALL_PERMISSIONS: Permission[] = [
   "inventions.create", "idea.edit", "contributions.edit", "standardization.edit", "etsi.edit",
-  "documents.manage", "corp.check", "export", "inventions.delete",
+  "documents.manage", "corp.check", "export", "inventions.delete", "ipdbms.import", "ip_team",
 ];
 
 /** The signed-in user in tests: the admin unless a test says otherwise. */
@@ -35,14 +44,18 @@ const base: InventionSummary = {
   irn_value: "IRN-DUMMY-0001",
   irn_source: "manual",
   irn_verified: true,
+  additional_reference: "PARTNER REF: 7",
   title: "Dummy: Fast beam recovery signalling",
   decision_status: "granted",
+  lead_inventor: "User, Dev",
   owner_id: 1,
   assignee_id: 2,
   release_codes: ["Rel-18"],
   has_candidate_sep: true,
   is_declared: true,
   open_mismatch_count: 0,
+  open_ip_team_actions: 1,
+  open_inventor_actions: 1,
   updated_at: "2026-11-30T10:00:00",
 };
 
@@ -75,6 +88,25 @@ export const inventions: InventionSummary[] = [
 export const detail: InventionDetail = {
   ...base,
   description: "A dummy description.",
+  inventors: ["User, Dev", "User, Test"],
+  csi_labels: "Dummy label",
+  tech_cluster_1: null,
+  tech_cluster_2: null,
+  tech_cluster_3: null,
+  notes: [
+    {
+      id: 100, patent_id: 20, note_date: "2026-11-20", name: "Dummy: sign the declaration", description: "please sign",
+      source: "ip_dbms", is_action: true, action_owner: "inventor", action_status: "open", done_by_id: null, done_at: null,
+    },
+    {
+      id: 101, patent_id: 20, note_date: "2026-11-21", name: "Dummy: prepare IDS", description: null,
+      source: "ip_dbms", is_action: true, action_owner: "ip_team", action_status: "open", done_by_id: null, done_at: null,
+    },
+    {
+      id: 102, patent_id: 20, note_date: "2026-01-02", name: "Dummy: invention filed", description: "in EP",
+      source: "ip_dbms", is_action: false, action_owner: null, action_status: null, done_by_id: null, done_at: null,
+    },
+  ],
   related_to_existing: true,
   related_disclosure_number: "LEGACY-0042",
   what_is_new: "Dummy: faster recovery than the legacy idea.",
@@ -95,10 +127,27 @@ export const detail: InventionDetail = {
   families: [
     {
       id: 10,
+      family_number: "DUMMY-FAM-1",
       application_number: "XX-DUMMY-1001",
       filing_date: "2024-01-10",
+      priority_date: "2024-01-10",
+      disclosure_numbers: "IRN-DUMMY-0001",
+      claim_1: "1. A dummy method.",
       notes: null,
-      patents: [{ id: 20, office: "EP", kind: "regional", filing_date: "2024-01-10", status: "granted" }],
+      patents: [
+        {
+          id: 20, internal_file_number: "DUMMY-P-1 EP", office: "EP", kind: "regional", title: null,
+          application_number: "XX-DUMMY-1001", filing_date: "2024-01-10", filing_role: "first", status: "granted",
+          workflow_status: "EPC Procedure - Granted", additional_reference: null, next_annuity: null,
+          next_annuity_due: null,
+        },
+        {
+          id: 21, internal_file_number: "DUMMY-P-1 WOUS", office: "US", kind: "PCT national phase", title: null,
+          application_number: "XX-DUMMY-2001", filing_date: "2025-07-10", filing_role: "subsequent",
+          status: "pending", workflow_status: "National Procedure", additional_reference: null, next_annuity: null,
+          next_annuity_due: null,
+        },
+      ],
       numbers: [{ id: 30, kind: "publication", number: "XX-PUB-1", office: "EP", number_date: null, patent_id: 20 }],
     },
   ],
@@ -147,6 +196,9 @@ export const detail: InventionDetail = {
   open_mismatches: [
     {
       id: 80,
+      source: "corp_check",
+      entity_type: null,
+      attribute: null,
       field: "title",
       local_value: "Dummy: Fast beam recovery signalling",
       corporate_value: "Dummy: Something else",
@@ -155,6 +207,23 @@ export const detail: InventionDetail = {
       resolved_at: null,
     },
   ],
+};
+
+export const importReport: ImportReport = {
+  rows_read: 3,
+  inventions_added: 1,
+  families_added: 1,
+  filings_added: 3,
+  numbers_added: 1,
+  release_links_added: 0,
+  declarations_added: 0,
+  notes_added: 5,
+  action_items_opened: 2,
+  fields_filled: 0,
+  differences_flagged: 1,
+  unchanged_filings: 0,
+  warnings: [],
+  committed: false,
 };
 
 export const history: AuditEntry[] = [
@@ -167,7 +236,7 @@ export const history: AuditEntry[] = [
     invention_id: 1,
     action: "update",
     field: "decision_status",
-    old_value: "full_filing",
+    old_value: "subsequent_filing",
     new_value: "granted",
   },
 ];
@@ -195,6 +264,7 @@ export function mockBackend(overrides: Record<string, RouteValue> = {}) {
     "/api/inventions/1/history": history,
     "/api/contributions": [],
     "/api/change-requests": [],
+    "/api/action-items/mine": { is_ip_team: true, inventor: [], ip_team: [] },
     ...overrides,
   };
   const calls: URL[] = [];

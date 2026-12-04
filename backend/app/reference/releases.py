@@ -1,7 +1,7 @@
 """The one maintained list of 3GPP releases.
 
 Every screen and endpoint reads releases from the database, which is filled
-from this list. To add a release, add it here and restart (or re-run the seed).
+from this list. To add a release, add it here and restart.
 """
 
 from sqlalchemy import select

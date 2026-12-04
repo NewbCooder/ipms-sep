@@ -1,4 +1,5 @@
 import type {
+  ActionOwner,
   AttachmentKind,
   AuditAction,
   CandidateSEP,
@@ -11,7 +12,7 @@ import type {
 
 export const DECISION_STATUS_LABELS: Record<DecisionStatus, string> = {
   first_filing: "First filing",
-  full_filing: "Full filing",
+  subsequent_filing: "Subsequent filing",
   under_review: "Under review",
   granted: "Granted",
   declined: "Declined",
@@ -45,7 +46,12 @@ export const PATENT_STATUS_LABELS: Record<PatentStatus, string> = {
   refused: "Refused",
   lapsed: "Lapsed",
   withdrawn: "Withdrawn",
+  completed: "Completed",
 };
+
+export const ACTION_OWNER_LABELS: Record<ActionOwner, string> = { ip_team: "IP team", inventor: "Inventor" };
+
+export const FILING_ROLE_LABELS = { first: "First filing", subsequent: "Subsequent filing" } as const;
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   create: "Created",
@@ -64,6 +70,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   ReleaseMapping: "Release mapping",
   ETSIDeclaration: "ETSI declaration",
   CorpMismatch: "Corporate mismatch",
+  FilingNote: "Note",
+  Import: "IP DBMS import",
   Contribution: "Contribution",
   ChangeRequest: "Change request",
   Attachment: "Document",

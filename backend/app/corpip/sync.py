@@ -6,6 +6,7 @@ CorpMismatch rows for a person to review.
 
 from dataclasses import dataclass
 
+from ..enums import MismatchSource
 from ..models import CorpMismatch, Invention, utcnow
 from .base import CorpIPLink, CorpRecord
 
@@ -45,12 +46,14 @@ def check_invention(invention: Invention, link: CorpIPLink) -> CheckResult:
     current = {f: (local, corp) for f, local, corp in diffs}
 
     # Close flags that no longer apply (fixed since, or replaced by a newer difference).
-    for m in invention.open_mismatches:
+    # Differences found by an IP DBMS import are left alone: they are reviewed separately.
+    mine = [m for m in invention.open_mismatches if m.source == MismatchSource.CORP_CHECK]
+    for m in mine:
         if current.get(m.field) != (m.local_value, m.corporate_value):
             m.resolved = True
             m.resolved_at = now
 
-    still_open = {(m.field, m.local_value, m.corporate_value) for m in invention.open_mismatches}
+    still_open = {(m.field, m.local_value, m.corporate_value) for m in mine if not m.resolved}
     for f, local, corp in diffs:
         if (f, local, corp) not in still_open:
             invention.mismatches.append(

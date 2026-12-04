@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inventions, mockBackend } from "../test/fixtures";
+import { detail, importReport, inventions, meAs, mockBackend } from "../test/fixtures";
 import { renderApp } from "../test/render";
 
 afterEach(() => {
@@ -56,7 +56,10 @@ describe("Portfolio", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Title/ }));
     const titles = () =>
-      screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1].textContent);
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(within(row).getAllByRole("cell")[1]).getByRole("link").textContent);
     expect(titles()).toEqual([...inventions.map((i) => i.title)].sort());
 
     await userEvent.click(screen.getByRole("button", { name: /Title/ }));
@@ -123,19 +126,101 @@ describe("Invention detail", () => {
     renderApp("/inventions/1");
 
     expect(await screen.findByRole("heading", { name: "Dummy: Fast beam recovery signalling" })).toBeInTheDocument();
-    expect(screen.getByText("XX-DUMMY-1001")).toBeInTheDocument(); // family
+    expect(screen.getAllByText("XX-DUMMY-1001").length).toBeGreaterThan(0); // family / first filing
     expect(screen.getByText("XX-PUB-1")).toBeInTheDocument(); // number
     expect(screen.getByText("R2-DUMMY-0001")).toBeInTheDocument(); // TDoc
     expect(screen.getByText("TS 38.331 CR0001")).toBeInTheDocument(); // CR
     expect(screen.getByText("5.3.10")).toBeInTheDocument(); // release mapping clause
     expect(screen.getByText("ISLD-DUMMY-001")).toBeInTheDocument(); // declaration
     expect(screen.getByRole("alert")).toHaveTextContent("Dummy: Something else"); // corporate mismatch
-    expect(await screen.findByText("full_filing")).toBeInTheDocument(); // history entry
+    expect(await screen.findByText("subsequent_filing")).toBeInTheDocument(); // history entry
   });
 
   it("says so when the invention does not exist", async () => {
     mockBackend();
     renderApp("/inventions/999");
     expect(await screen.findByText("This invention does not exist.")).toBeInTheDocument();
+  });
+});
+
+describe("Filings, notes and action items", () => {
+  it("lists the first filing before the subsequent ones and highlights open action items", async () => {
+    mockBackend();
+    renderApp("/inventions/1");
+    await screen.findByRole("heading", { name: "Dummy: Fast beam recovery signalling" });
+
+    expect(screen.getByText("PARTNER REF: 7")).toBeInTheDocument(); // additional reference
+    const families = screen.getByRole("heading", { name: "Patent families, filings and notes" }).closest("section")!;
+    const filingNumbers = within(families).getAllByText(/^DUMMY-P-1 /).map((el) => el.textContent);
+    expect(filingNumbers.slice(0, 2)).toEqual(["DUMMY-P-1 EP", "DUMMY-P-1 WOUS"]);
+
+    const open = screen.getByRole("heading", { name: /Open action items \(2\)/ }).closest("section")!;
+    expect(within(open).getByText("Dummy: sign the declaration")).toBeInTheDocument();
+    expect(within(open).getByText("Dummy: prepare IDS")).toBeInTheDocument();
+  });
+
+  it("closes an action item", async () => {
+    const { writes } = mockBackend({ "PATCH /api/notes/101": { ...detail.notes[1], action_status: "done" } });
+    renderApp("/inventions/1");
+    const open = (await screen.findByRole("heading", { name: /Open action items/ })).closest("section")!;
+    const item = within(open).getByText("Dummy: prepare IDS").closest("li")!;
+    await userEvent.click(within(item).getByRole("button", { name: "Mark done" }));
+    await waitFor(() => expect(writes).toContainEqual({ method: "PATCH", path: "/api/notes/101", body: { action_status: "done" } }));
+  });
+
+  it("lets an inventor close only their own items", async () => {
+    // Dev User is an inventor (fixture: "User, Dev") but not in the IP team and can't edit.
+    mockBackend({ "/api/me": meAs(["export"]) });
+    renderApp("/inventions/1");
+    const open = (await screen.findByRole("heading", { name: /Open action items/ })).closest("section")!;
+    const mine = within(open).getByText("Dummy: sign the declaration").closest("li")!;
+    const team = within(open).getByText("Dummy: prepare IDS").closest("li")!;
+    expect(within(mine).getByRole("button", { name: "Mark done" })).toBeInTheDocument();
+    expect(within(team).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows my action items on the portfolio", async () => {
+    const item = {
+      ...detail.notes[0],
+      invention: { id: 1, irn_display: "IRN-DUMMY-0001", title: "Dummy: Fast beam recovery signalling" },
+      internal_file_number: "DUMMY-P-1 EP",
+    };
+    mockBackend({ "/api/action-items/mine": { is_ip_team: false, inventor: [item], ip_team: [] } });
+    renderApp("/");
+    const panel = await screen.findByRole("region", { name: "My action items" });
+    expect(within(panel).getByText("As inventor (1)")).toBeInTheDocument();
+    expect(within(panel).getByText("Dummy: sign the declaration")).toBeInTheDocument();
+    expect(within(panel).queryByText(/^IP team \(/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Import from IP DBMS", () => {
+  it("previews first and imports only after confirmation", async () => {
+    const commits: string[] = [];
+    mockBackend({
+      "POST /api/import/ipdbms": (body: unknown) => {
+        const commit = String((body as FormData).get("commit"));
+        commits.push(commit);
+        return { ...importReport, committed: commit === "true" };
+      },
+    });
+    renderApp("/import");
+    const input = await screen.findByLabelText("IP DBMS export");
+    await userEvent.upload(input, new File(["x"], "export.xlsx"));
+    await userEvent.click(screen.getByRole("button", { name: "Preview changes" }));
+    expect(await screen.findByText(/Preview — nothing saved yet/)).toBeInTheDocument();
+    expect(screen.getByText("Differences flagged for review (not changed)")).toBeInTheDocument();
+    expect(commits).toEqual(["false"]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Import these changes" }));
+    expect(await screen.findByText("Imported")).toBeInTheDocument();
+    expect(commits).toEqual(["false", "true"]);
+  });
+
+  it("is offered only to people allowed to import", async () => {
+    mockBackend({ "/api/me": meAs(["export"]) });
+    renderApp("/");
+    await screen.findByText("Dummy: Fast beam recovery signalling");
+    expect(screen.queryByRole("link", { name: "Import from IP DBMS" })).not.toBeInTheDocument();
   });
 });

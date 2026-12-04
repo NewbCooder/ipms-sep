@@ -2,9 +2,11 @@
 
 A printable version with screenshots: [docs/IPMS-SEP_Quick_Start.pdf](docs/IPMS-SEP_Quick_Start.pdf).
 
-This is a **test version**. It runs only on your own PC, with its own **dummy** data.
-Nothing you do is shared with colleagues, and **no real invention, patent or
-claim-chart data may be entered**.
+This is a **test version**. It runs only on your own PC, with its own database.
+Nothing you do is shared with colleagues. It starts empty: load data with
+**Import from IP DBMS** (portfolio page) and the Excel export of the IP DBMS search.
+Keep that file out of the tool's folder in Git (Excel files are ignored, but don't
+force-add them).
 
 No admin rights are needed. Nothing is installed system-wide.
 
@@ -76,7 +78,8 @@ Each test copy is separate: a password is reset on the copy where the account li
 
 With Git: run `git pull` in the tool's folder, then start IPMS-SEP as usual.
 Without Git: download the new ZIP and replace the folder (your test data is in
-`backend\ipms_sep.db`; keep that file if you want to keep it).
+`backend\ipms_sep.db`; keep that file if you want to keep it). After an update,
+importing the newest IP DBMS export adds only what is new.
 
 ## If something goes wrong
 

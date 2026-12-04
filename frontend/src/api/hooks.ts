@@ -6,6 +6,7 @@ import type {
   Contribution,
   InventionDetail,
   InventionSummary,
+  MyActionItems,
   Release,
   User,
 } from "./types";
@@ -63,4 +64,8 @@ export function useInventionHistory(id: number) {
     queryKey: ["invention-history", id],
     queryFn: () => apiGet<AuditEntry[]>(`/api/inventions/${id}/history`),
   });
+}
+
+export function useMyActionItems() {
+  return useQuery({ queryKey: ["action-items", "mine"], queryFn: () => apiGet<MyActionItems>("/api/action-items/mine") });
 }

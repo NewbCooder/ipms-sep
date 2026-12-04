@@ -8,6 +8,7 @@ export const SORT_KEYS = [
   "irn",
   "title",
   "decision",
+  "actions",
   "releases",
   "candidate",
   "declared",
@@ -105,6 +106,8 @@ export function sortInventions(
         return r.title.toLowerCase();
       case "decision":
         return DECISION_STATUSES.indexOf(r.decision_status);
+      case "actions":
+        return r.open_ip_team_actions + r.open_inventor_actions;
       case "releases":
         return r.release_codes.length ? Math.max(...r.release_codes.map(releaseOrder)) : -1;
       case "candidate":

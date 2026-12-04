@@ -15,6 +15,7 @@ import {
   type SortKey,
 } from "../lib/filters";
 import { FilterBar } from "./portfolio/FilterBar";
+import { MyActionItems } from "./portfolio/MyActionItems";
 import { PortfolioTable } from "./portfolio/PortfolioTable";
 
 export function PortfolioPage() {
@@ -90,6 +91,14 @@ export function PortfolioPage() {
               Clear filters ({filterCount})
             </button>
           )}
+          {can("ipdbms.import") && (
+            <Link
+              to="/import"
+              className="rounded-md border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-neutral-50"
+            >
+              Import from IP DBMS
+            </Link>
+          )}
           {can("export") && <ExportButton path="/api/export.xlsx" params={apiQuery} />}
           {can("inventions.create") && (
             <Link
@@ -101,6 +110,8 @@ export function PortfolioPage() {
           )}
         </div>
       </div>
+
+      <MyActionItems />
 
       <FilterBar filters={filters} releases={releases.data ?? []} onChange={update} />
 

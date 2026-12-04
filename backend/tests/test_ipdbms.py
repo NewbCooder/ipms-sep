@@ -1,0 +1,265 @@
+"""IP DBMS import: adds only what is new, never overwrites, flags differences for review.
+
+The workbook here is built in the test with made-up values in the export's layout.
+"""
+
+from datetime import date, timedelta
+from io import BytesIO
+
+from openpyxl import Workbook
+
+from app.ipdbms.parse import COLUMNS, office_and_kind, parse_tasks
+
+TODAY = date.today()
+RECENT = (TODAY - timedelta(days=5)).strftime("%d.%m.%Y")
+OLD = (TODAY - timedelta(days=400)).strftime("%d.%m.%Y")
+
+
+def row(**values):
+    base = {
+        "internal_file_number": "2030P00001  DE",
+        "family_number": "203000001",
+        "disclosure_numbers": "2030E00001  DE",
+        "country": "DE",
+        "title": "Filed title A",
+        "disclosure_title": "Made-up idea A_x000D_\n",
+        "inventors": "Doe, Jane; Roe, Rick",
+        "lead_inventor": "Doe, Jane",
+        "filing_date": date(2030, 1, 10),
+        "priority_date": date(2030, 1, 10),
+        "application_number": "10 2030 000 001.1",
+        "claim_1": "1. A made-up method._x000D_\nwith steps",
+        "workflow_status": "National Procedure",
+        "csi_labels": "Label X",
+        "tasks": f"Invention filed / {OLD} / ...in DE ; supplement of inventors' | applicants' signatures /nat. "
+                 f"subs. Fil / {RECENT} /  ; Prepare IDS / {RECENT} / prepare it ; Prepare IDS / {OLD} / old one",
+    }
+    base.update(values)
+    return base
+
+
+SECOND = dict(
+    internal_file_number="2030P00001WO", country=None, title="Filed title A (PCT)", filing_date=date(2030, 12, 1),
+    application_number="PCT/XX2030/000001", workflow_status="PCT Procedure - Chapter I", tasks=None,
+    additional_reference="PARTNER REF: 1", publication_number="WO2030/000001",
+    standard="5G", standard_version="5G_Release 18", standard_version_status="Published", declaration_status="Declared",
+)
+
+
+def workbook(*rows: dict) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Property right"
+    names = list(COLUMNS)
+    ws.append([COLUMNS[n] for n in names])
+    for r in rows:
+        ws.append([r.get(n) for n in names])
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def upload(client, content: bytes, commit: bool):
+    return client.post("/api/import/ipdbms", files={"file": ("export.xlsx", content)},
+                       data={"commit": "true" if commit else "false"})
+
+
+def only_invention(client):
+    items = client.get("/api/inventions").json()
+    assert len(items) == 1
+    return client.get(f"/api/inventions/{items[0]['id']}").json()
+
+
+# --- Parsing -------------------------------------------------------------------------------
+
+
+def test_offices_and_kinds_from_internal_file_numbers():
+    assert office_and_kind("2030P00001  DE", "DE") == ("DE", "national")
+    assert office_and_kind("2030P00001WO", None) == ("WO", "PCT")
+    assert office_and_kind("2030P00001WOUS", "US") == ("US", "PCT national phase")
+    assert office_and_kind("2030P00001WE", None) == ("EP", "European")
+    assert office_and_kind("2030P00001WEFR", "FR") == ("FR", "EP validation")
+
+
+def test_tasks_are_split_and_remarks_with_semicolons_stay_whole():
+    tasks = parse_tasks("A / 01.02.2030 / one ; two ; B / 03.02.2030 /  ")
+    assert [(t.name, t.created, t.description) for t in tasks] == [
+        ("A", date(2030, 2, 1), "one ; two"),
+        ("B", date(2030, 2, 3), None),
+    ]
+
+
+# --- Import -------------------------------------------------------------------------------------
+
+
+def test_preview_saves_nothing(client):
+    resp = upload(client, workbook(row(), row(**SECOND)), commit=False)
+    assert resp.status_code == 200, resp.text
+    report = resp.json()
+    assert (report["inventions_added"], report["filings_added"], report["committed"]) == (1, 2, False)
+    assert client.get("/api/inventions").json() == []
+
+
+def test_import_creates_linked_filings_notes_and_action_items(client):
+    report = upload(client, workbook(row(), row(**SECOND)), commit=True).json()
+    assert report["committed"] and report["notes_added"] == 4 and report["action_items_opened"] == 2
+
+    inv = only_invention(client)
+    assert inv["irn_value"] == "2030E00001 DE" and inv["irn_source"] == "synced"
+    assert inv["title"] == "Made-up idea A"
+    assert inv["decision_status"] == "subsequent_filing"
+    assert inv["additional_reference"] == "PARTNER REF: 1"
+    assert inv["inventors"] == ["Doe, Jane", "Roe, Rick"] and inv["lead_inventor"] == "Doe, Jane"
+    assert (inv["open_ip_team_actions"], inv["open_inventor_actions"]) == (1, 1)
+
+    (family,) = inv["families"]
+    assert family["family_number"] == "203000001" and family["claim_1"] == "1. A made-up method.\nwith steps"
+    roles = {p["internal_file_number"]: (p["filing_role"], p["office"], p["kind"]) for p in family["patents"]}
+    assert roles == {
+        "2030P00001 DE": ("first", "DE", "national"),
+        "2030P00001WO": ("subsequent", "WO", "PCT"),
+    }
+    assert [n["number"] for n in family["numbers"]] == ["WO2030/000001"]
+
+    notes = {(n["name"], n["note_date"]): n for n in inv["notes"]}
+    assert notes[("Invention filed", (TODAY - timedelta(days=400)).isoformat())]["is_action"] is False
+    inventor_item = next(n for n in inv["notes"] if n["action_owner"] == "inventor")
+    assert inventor_item["action_status"] == "open"
+    ids = [n for n in inv["notes"] if n["name"] == "Prepare IDS"]
+    assert sorted(n["action_status"] for n in ids) == ["done", "open"]  # older than 90 days starts closed
+
+    # Linked standard version + "Declared"
+    assert [(m["release"]["code"], m["candidate_sep"]) for m in inv["release_mappings"]] == [("Rel-18", "yes")]
+    assert len(inv["etsi_declarations"]) == 1
+
+
+def test_reimport_adds_nothing_twice(client):
+    content = workbook(row(), row(**SECOND))
+    upload(client, content, commit=True)
+    report = upload(client, content, commit=True).json()
+    added = {k: v for k, v in report.items() if k.endswith("_added") or k == "differences_flagged"}
+    assert set(added.values()) == {0}
+    assert report["unchanged_filings"] == 2
+
+
+def test_new_rows_are_added_and_changes_are_flagged_not_overwritten(client):
+    upload(client, workbook(row(), row(**SECOND)), commit=True)
+    inv = only_invention(client)
+    first = next(p for p in inv["families"][0]["patents"] if p["filing_role"] == "first")
+    # Someone corrects a value by hand, and blanks another.
+    client.patch(f"/api/patents/{first['id']}", json={"title": "Corrected by hand", "next_annuity": None})
+
+    later = workbook(
+        row(workflow_status="National Procedure - Granted", grant_number="DE1234567", next_annuity="70",
+            tasks=f"Prepare IDS / {RECENT} / prepare it ; Incoming office action / {RECENT} / new"),
+        row(**SECOND),
+        row(internal_file_number="2030P00001WOUS", country="US", filing_date=date(2031, 7, 1),
+            application_number="99/000,001", workflow_status="National Procedure", tasks=None),
+    )
+    report = upload(client, later, commit=True).json()
+    assert report["filings_added"] == 1 and report["notes_added"] == 1
+    assert report["fields_filled"] == 1  # next annuity was empty
+
+    inv = only_invention(client)
+    first = next(p for p in inv["families"][0]["patents"] if p["filing_role"] == "first")
+    assert first["title"] == "Corrected by hand"  # not overwritten
+    assert first["workflow_status"] == "National Procedure"  # not overwritten...
+    flagged = {m["field"]: m for m in inv["open_mismatches"]}
+    assert "2030P00001 DE · Workflow status" in flagged  # ...but flagged for review
+    assert "2030P00001 DE · Status" in flagged
+    assert "Decision status (suggested from IP DBMS filings)" in flagged
+    assert "2030P00001 DE · Title as filed" in flagged
+    assert flagged["2030P00001 DE · Workflow status"]["source"] == "ip_dbms_import"
+    assert len(inv["families"][0]["patents"]) == 3
+
+    # Accept one difference, keep the tool's value for another.
+    accepted = client.post(f"/api/mismatches/{flagged['2030P00001 DE · Workflow status']['id']}/accept")
+    assert accepted.status_code == 200, accepted.text
+    client.post(f"/api/mismatches/{flagged['2030P00001 DE · Title as filed']['id']}/resolve")
+    status = client.post(f"/api/mismatches/{flagged['2030P00001 DE · Status']['id']}/accept")
+    assert status.status_code == 200
+    inv = only_invention(client)
+    first = next(p for p in inv["families"][0]["patents"] if p["filing_role"] == "first")
+    assert (first["workflow_status"], first["status"], first["title"]) == (
+        "National Procedure - Granted", "granted", "Corrected by hand")
+
+    # A reviewed difference is not raised again by the next import.
+    report = upload(client, later, commit=True).json()
+    assert report["differences_flagged"] == 0
+
+
+def test_corporate_check_leaves_import_differences_alone(client):
+    upload(client, workbook(row()), commit=True)
+    inv = only_invention(client)
+    client.patch(f"/api/inventions/{inv['id']}", json={"lead_inventor": "Someone Else"})
+    upload(client, workbook(row()), commit=True)
+    client.post(f"/api/inventions/{inv['id']}/corp-check")
+    fields = [m["field"] for m in only_invention(client)["open_mismatches"]]
+    assert "Lead inventor" in fields
+
+
+def test_bad_files_are_refused(client):
+    assert upload(client, b"not excel", commit=False).status_code == 422
+    wb = Workbook()
+    buf = BytesIO()
+    wb.save(buf)
+    resp = upload(client, buf.getvalue(), commit=False)
+    assert resp.status_code == 422 and "Property right" in resp.json()["detail"]
+
+
+def test_import_needs_permission(client, user_as):
+    viewer = user_as("Viewer")
+    assert upload(viewer, workbook(row()), commit=False).status_code == 403
+
+
+# --- Action items --------------------------------------------------------------------------------
+
+
+def test_action_items_reach_the_inventor_and_the_ip_team(client, user_as, db_session):
+    upload(client, workbook(row()), commit=True)
+    inventor = user_as("Viewer", username="jane")  # display name "Jane"; renamed below
+    from app.models import User
+    with db_session() as db:
+        db.query(User).filter_by(username="jane").one().display_name = "Jane Doe"
+        db.commit()
+    outsider = user_as("Editor")  # Editor role on a fresh database includes the IP team permission
+
+    mine = inventor.get("/api/action-items/mine").json()
+    assert [i["name"] for i in mine["inventor"]] == ["supplement of inventors' | applicants' signatures /nat. subs. Fil"]
+    assert mine["ip_team"] == [] and mine["is_ip_team"] is False
+    team = outsider.get("/api/action-items/mine").json()
+    assert team["inventor"] == [] and [i["name"] for i in team["ip_team"]] == ["Prepare IDS"]
+
+    # The inventor closes their own item, but not the IP team's.
+    item = mine["inventor"][0]
+    assert inventor.patch(f"/api/notes/{item['id']}", json={"action_status": "done"}).status_code == 200
+    ip_item = team["ip_team"][0]
+    assert inventor.patch(f"/api/notes/{ip_item['id']}", json={"action_status": "done"}).status_code == 403
+    assert inventor.patch(f"/api/notes/{ip_item['id']}", json={"action_owner": "inventor"}).status_code == 403
+    assert outsider.patch(f"/api/notes/{ip_item['id']}", json={"action_status": "done"}).status_code == 200
+    assert inventor.get("/api/action-items/mine").json()["inventor"] == []
+
+
+def test_manual_notes(client):
+    upload(client, workbook(row()), commit=True)
+    inv = only_invention(client)
+    patent_id = inv["families"][0]["patents"][0]["id"]
+    resp = client.post(f"/api/inventions/{inv['id']}/notes", json={
+        "patent_id": patent_id, "name": "Call the attorney", "is_action": True, "action_owner": "ip_team"})
+    assert resp.status_code == 201 and resp.json()["action_status"] == "open"
+    imported = next(n for n in inv["notes"] if n["source"] == "ip_dbms")
+    assert client.delete(f"/api/notes/{imported['id']}").status_code == 409
+    assert client.delete(f"/api/notes/{resp.json()['id']}").status_code == 204
+
+
+def test_decision_statuses(client):
+    assert client.post("/api/inventions", json={"title": "x", "decision_status": "subsequent_filing"}).status_code == 201
+    assert client.post("/api/inventions", json={"title": "x", "decision_status": "full_filing"}).status_code == 422
+
+
+def test_additional_reference_and_inventors_are_editable(client):
+    inv = client.post("/api/inventions", json={
+        "title": "x", "additional_reference": "NTU REF: 1", "inventors": [" Doe,  Jane ", "", "Doe, Jane"]}).json()
+    assert inv["additional_reference"] == "NTU REF: 1" and inv["inventors"] == ["Doe, Jane"]
+    found = client.get("/api/inventions", params={"q": "NTU"}).json()
+    assert [i["id"] for i in found] == [inv["id"]]

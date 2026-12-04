@@ -51,6 +51,15 @@ def require(permission: Permission):
     return Depends(check)
 
 
+def _checked_per_record(user: CurrentUser) -> User:
+    return user
+
+
+# For write routes whose permission depends on the record itself (e.g. an inventor closing
+# their own action item). The handler MUST do the check; this marks the route as reviewed.
+CHECKED_PER_RECORD = Depends(_checked_per_record)
+
+
 def require_admin(user: CurrentUser) -> User:
     if not (user.is_active and user.is_admin):
         raise HTTPException(status_code=403, detail="Only the admin can do this.")
