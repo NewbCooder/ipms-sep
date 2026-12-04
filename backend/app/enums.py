@@ -64,6 +64,7 @@ class ActionStatus(StrEnum):
 
 class NoteSource(StrEnum):
     IP_DBMS = "ip_dbms"  # imported from the IP DBMS export
+    WCT_PORTFOLIO = "wct_portfolio"  # imported from the WCT portfolio workbook
     MANUAL = "manual"
 
 

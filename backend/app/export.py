@@ -166,7 +166,8 @@ def build_workbook(
         ("Disclosure numbers", 22), ("Application number (first filing)", 22), ("Family filing date", 14),
         ("Internal file number", 18), ("Filing", 16), ("Office", 8), ("Kind", 16), ("Application number", 20),
         ("Filed", 12), ("Title as filed", 40), ("Status", 12), ("Workflow status", 30),
-        ("Additional reference", 20), ("Next annuity", 10), ("Next annuity due", 12), ("Numbers", 40),
+        ("Additional reference", 20), ("Next annuity", 10), ("Next annuity due", 12), ("Portfolio category", 16),
+        ("National phase entry", 12), ("Numbers", 40),
         ("Claim 1", 60),
     ])
     notes_sheet = Sheet(wb, "Notes & Action Items", [
@@ -176,7 +177,8 @@ def build_workbook(
     ])
     standardization = Sheet(wb, "Standardization", [
         ("Internal Reference Number", 24), ("Title", 40), ("Release", 10), ("TS", 10), ("Version", 10),
-        ("Clause", 12), ("Claims map", 12), ("Claim chart", 30), ("CR", 16),
+        ("Clause", 24), ("Claims map", 12), ("Claim chart", 30), ("CR", 16), ("SSO/SDO group", 12),
+        ("Study / work item", 24),
     ])
     assessments = Sheet(wb, "Release Assessments", [
         ("Internal Reference Number", 24), ("Release", 10), ("Candidate SEP", 17), ("Mapping type", 12),
@@ -256,11 +258,12 @@ def build_workbook(
                 families.add(fam_head + [
                     p.internal_file_number, label(p.filing_role), p.office, p.kind, p.application_number,
                     p.filing_date, p.title, label(p.status), p.workflow_status, p.additional_reference,
-                    p.next_annuity, p.next_annuity_due, numbers_text(own), fam.claim_1,
+                    p.next_annuity, p.next_annuity_due, p.portfolio_category, p.national_phase_due,
+                    numbers_text(own), fam.claim_1,
                 ])
             loose = [x for x in fam.numbers if x.patent_id is None]
             if loose or not fam.patents:
-                families.add(fam_head + [None] * 12 + [numbers_text(loose), fam.claim_1])
+                families.add(fam_head + [None] * 14 + [numbers_text(loose), fam.claim_1])
 
         for note in sorted(inv.notes, key=lambda x: (x.note_date or date.min, x.id)):
             notes_sheet.add([
@@ -270,11 +273,12 @@ def build_workbook(
             ])
 
         for m in mappings:
-            if m.ts_number or m.mapping_type or m.clause or m.claim_chart_attachment_id or m.claim_chart_ref:
+            if (m.ts_number or m.mapping_type or m.clause or m.claim_chart_attachment_id or m.claim_chart_ref
+                    or m.sdo_group or m.work_item):
                 chart_name, chart_link = chart(m)
                 standardization.add(
                     [irn, inv.title, m.release.code, m.ts_number, m.ts_version, m.clause, label(m.mapping_type),
-                     chart_name, cr_text(m)],
+                     chart_name, cr_text(m), m.sdo_group, m.work_item],
                     links={8: chart_link} if chart_link else None,
                 )
             assessments.add([irn, m.release.code, label(m.candidate_sep), label(m.mapping_type), m.ts_number,

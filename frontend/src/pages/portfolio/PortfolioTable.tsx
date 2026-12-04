@@ -63,13 +63,13 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
         <tbody className="divide-y divide-neutral-100">
           {rows.map((r) => (
             <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer hover:bg-neutral-50">
-              <td className="px-2 py-1.5 align-top">
+              <td className="w-36 max-w-[9rem] px-2 py-1.5 align-top">
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="whitespace-nowrap font-mono text-xs font-medium text-ink">{r.irn_display}</span>
                   <IrnBadges inv={r} />
                 </div>
                 {r.additional_reference && (
-                  <div className="whitespace-nowrap font-mono text-xs text-neutral-500" title="Additional reference">
+                  <div className="truncate font-mono text-xs text-neutral-500" title={r.additional_reference}>
                     {r.additional_reference}
                   </div>
                 )}

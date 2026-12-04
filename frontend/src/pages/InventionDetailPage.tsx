@@ -149,6 +149,14 @@ function FamilyBlock({
             <span>
               <Badge tone={p.status === "granted" ? "success" : "neutral"}>{PATENT_STATUS_LABELS[p.status]}</Badge>
               {p.workflow_status && <span className="mt-0.5 block text-xs text-neutral-500">{p.workflow_status}</span>}
+              {p.portfolio_category && (
+                <span className="mt-0.5 block text-xs text-neutral-500">Portfolio: {p.portfolio_category}</span>
+              )}
+              {p.national_phase_due && (
+                <span className="block whitespace-nowrap text-xs text-neutral-500">
+                  National phase by {formatDate(p.national_phase_due)}
+                </span>
+              )}
             </span>,
             p.next_annuity_due ? (
               <span className="whitespace-nowrap">
@@ -565,9 +573,13 @@ function Detail({ inv, userName }: { inv: InventionDetail; userName: (id: number
       <Card title="Standardization & SEP assessment by release">
         {inv.release_mappings.length ? (
           <DataTable
-            headers={["Release", "Candidate SEP", "Mapping", "TS", "Version", "Clause", "CR", "Claim chart", "Notes"]}
+            headers={["Release", "Group", "Candidate SEP", "Mapping", "TS", "Version", "Clause", "CR", "Claim chart", "Notes"]}
             rows={inv.release_mappings.map((m) => [
               <span className="whitespace-nowrap font-medium">{m.release.code}</span>,
+              <span className="whitespace-nowrap">
+                {dash(m.sdo_group)}
+                {m.work_item && <span className="block text-xs text-neutral-500">{m.work_item}</span>}
+              </span>,
               <Badge tone={m.candidate_sep === "yes" ? "brand" : "neutral"}>{CANDIDATE_SEP_LABELS[m.candidate_sep]}</Badge>,
               m.mapping_type ? MAPPING_TYPE_LABELS[m.mapping_type] : "—",
               dash(m.ts_number),

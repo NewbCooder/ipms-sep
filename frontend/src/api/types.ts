@@ -14,7 +14,7 @@ export type FamilyNumberKind = "publication" | "grant" | "national_phase";
 export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withdrawn" | "completed";
 export type ActionOwner = "ip_team" | "inventor";
 export type ActionStatus = "open" | "done";
-export type NoteSource = "ip_dbms" | "manual";
+export type NoteSource = "ip_dbms" | "wct_portfolio" | "manual";
 export type MismatchSource = "corp_check" | "ip_dbms_import";
 export type IRNSource = "manual" | "synced";
 export type AuditAction = "create" | "update" | "delete" | "link" | "unlink" | "export";
@@ -147,6 +147,8 @@ export interface Patent {
   additional_reference: string | null;
   next_annuity: string | null;
   next_annuity_due: string | null;
+  portfolio_category: string | null;
+  national_phase_due: string | null;
 }
 
 export interface Note {
@@ -240,6 +242,8 @@ export interface ReleaseMapping {
   ts_number: string | null;
   ts_version: string | null;
   clause: string | null;
+  sdo_group: string | null;
+  work_item: string | null;
   claim_chart_ref: string | null;
   claim_chart_attachment_id: number | null;
   assessment_notes: string | null;
@@ -312,6 +316,22 @@ export interface SpecsReport {
   fields_filled: number;
   differences_flagged: number;
   unchanged_rows: number;
+  not_in_portal: string[];
+  warnings: string[];
+  committed: boolean;
+}
+
+export interface PortfolioReport {
+  rows_read: number;
+  rows_matched: number;
+  filings_added: number;
+  numbers_added: number;
+  mappings_added: number;
+  notes_added: number;
+  fields_filled: number;
+  differences_flagged: number;
+  unchanged_rows: number;
+  by_sheet: Record<string, number>;
   not_in_portal: string[];
   warnings: string[];
   committed: boolean;

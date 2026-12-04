@@ -66,6 +66,8 @@ interface MappingForm {
   ts_number: string;
   ts_version: string;
   clause: string;
+  sdo_group: string;
+  work_item: string;
   change_request_id: string;
   claim_chart_attachment_id: string;
   claim_chart_ref: string;
@@ -80,6 +82,8 @@ function toForm(m?: ReleaseMapping): MappingForm {
     ts_number: m?.ts_number ?? "",
     ts_version: m?.ts_version ?? "",
     clause: m?.clause ?? "",
+    sdo_group: m?.sdo_group ?? "",
+    work_item: m?.work_item ?? "",
     change_request_id: m?.change_request_id?.toString() ?? "",
     claim_chart_attachment_id: m?.claim_chart_attachment_id?.toString() ?? "",
     claim_chart_ref: m?.claim_chart_ref ?? "",
@@ -121,6 +125,8 @@ function MappingEditor({
         ts_number: orNull(form.ts_number),
         ts_version: orNull(form.ts_version),
         clause: orNull(form.clause),
+        sdo_group: orNull(form.sdo_group),
+        work_item: orNull(form.work_item),
         change_request_id: form.change_request_id ? Number(form.change_request_id) : null,
         claim_chart_attachment_id: form.claim_chart_attachment_id ? Number(form.claim_chart_attachment_id) : null,
         claim_chart_ref: orNull(form.claim_chart_ref),
@@ -178,7 +184,13 @@ function MappingEditor({
           <TextInput id={`${id}-version`} value={form.ts_version} placeholder="18.0.0" onChange={(e) => set("ts_version", e.target.value)} />
         </Field>
         <Field label="Clause" htmlFor={`${id}-clause`}>
-          <TextInput id={`${id}-clause`} value={form.clause} onChange={(e) => set("clause", e.target.value)} />
+          <TextInput id={`${id}-clause`} value={form.clause} placeholder="5.3.10, 6.3.2" onChange={(e) => set("clause", e.target.value)} />
+        </Field>
+        <Field label="SSO/SDO group" htmlFor={`${id}-sdo`}>
+          <TextInput id={`${id}-sdo`} value={form.sdo_group} placeholder="3GPP/RAN2" onChange={(e) => set("sdo_group", e.target.value)} />
+        </Field>
+        <Field label="Study / work item" htmlFor={`${id}-wi`}>
+          <TextInput id={`${id}-wi`} value={form.work_item} placeholder="NR_AIML_air" onChange={(e) => set("work_item", e.target.value)} />
         </Field>
         <Field
           label="Claim chart file"
@@ -262,10 +274,12 @@ export function SepStep({ inv }: { inv: InventionDetail }) {
                     <span className="font-semibold">{m.release.code}</span>
                     <Badge tone={m.candidate_sep === "yes" ? "brand" : "neutral"}>{CANDIDATE_SEP_LABELS[m.candidate_sep]}</Badge>
                     {m.mapping_type && <Badge tone="muted">{MAPPING_TYPE_LABELS[m.mapping_type]}</Badge>}
+                    {m.sdo_group && <span className="text-xs text-neutral-500">{m.sdo_group}</span>}
                   </div>
                   <div className="text-neutral-600">
                     TS {dash(m.ts_number)} · v{dash(m.ts_version)} · clause {dash(m.clause)}
                     {m.change_request && ` · CR${m.change_request.cr_number}`}
+                    {m.work_item && ` · ${m.work_item}`}
                   </div>
                   {(m.claim_chart_attachment_id || m.claim_chart_ref) && (
                     <div className="text-neutral-600">

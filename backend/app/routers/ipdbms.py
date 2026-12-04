@@ -15,6 +15,7 @@ from ..deps import CHECKED_PER_RECORD, CurrentUser, DB, get_or_404, require
 from ..enums import ActionOwner, ActionStatus, AuditAction, MismatchSource, NoteSource
 from ..enums import Permission as P
 from ..ipdbms import ImportFileError, import_export, read_export
+from ..ipdbms.portfolio import import_portfolio
 from ..ipdbms.specs import build_template, import_specs
 from ..rules import ensure_declarations_stay_valid
 from ..models import (
@@ -84,6 +85,25 @@ async def import_specs_sheet(db: DB, user: CurrentUser, file: UploadFile = File(
     if commit:
         db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
                         action=AuditAction.CREATE, field="specs_and_clauses",
+                        new_value=json.dumps({"file": file.filename, **report.as_dict()})))
+        db.commit()
+    return report.as_dict()
+
+
+@router.post("/import/portfolio", dependencies=[require(P.IPDBMS_IMPORT)], response_model=s.PortfolioReportOut)
+async def import_portfolio_sheet(db: DB, user: CurrentUser, file: UploadFile = File(...),
+                                 commit: bool = Form(False)):
+    """WCT portfolio workbook: essentiality mapping and portfolio category of IPs already in the tool."""
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 50 MB.")
+    try:
+        report = import_portfolio(db, content, commit=commit)
+    except ImportFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if commit:
+        db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
+                        action=AuditAction.CREATE, field="wct_portfolio",
                         new_value=json.dumps({"file": file.filename, **report.as_dict()})))
         db.commit()
     return report.as_dict()

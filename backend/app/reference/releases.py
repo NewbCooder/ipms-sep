@@ -23,6 +23,7 @@ RELEASES: list[tuple[str, str]] = [
     ("Rel-18", "Release 18 (5G-Advanced)"),
     ("Rel-19", "Release 19"),
     ("Rel-20", "Release 20 (6G studies)"),
+    ("Rel-21", "Release 21 (6G)"),
 ]
 
 

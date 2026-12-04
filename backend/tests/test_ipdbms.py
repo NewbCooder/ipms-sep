@@ -346,3 +346,88 @@ def test_specs_import_needs_permission_and_a_key_column(client, user_as):
     wb.active.append(["Release", "Clause"])
     resp = specs_upload(client, _save(wb), commit=False)
     assert resp.status_code == 422 and "Internal Reference Number" in resp.json()["detail"]
+
+
+# --- WCT portfolio workbook (essentiality mapping) --------------------------------------------
+
+WCT_HEADER = ["Internal file number", "Invention disclosures / Internal file number", "Family / Internal file number",
+              "SSO/SDO and Group (e.g. 3GPP/RAN2)", "Release (e.g. Rel19)",
+              "Study/Work Item or Standard No. (e.g. NR_AIML_air; TS 38.331; TR 38.843)",
+              "Part/section (e.g. 5.9.1.1)", "Relevance / supporting evidence [optional]", "Priority date",
+              "National Phase Entry", "Effective filing date", "Title", "Publication number (including web link)",
+              "Lead inventor"]
+
+
+def wct(**sheets) -> bytes:
+    wb = Workbook()
+    wb.remove(wb.active)
+    for title, rows in sheets.items():
+        ws = wb.create_sheet(title)
+        ws.append(WCT_HEADER)
+        for r in rows:
+            ws.append(r)
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def wct_upload(client, content: bytes, commit: bool):
+    return client.post("/api/import/portfolio", files={"file": ("wct.xlsx", content)},
+                       data={"commit": "true" if commit else "false"})
+
+
+def test_parse_essentiality_cells():
+    from app.ipdbms.portfolio import parse_releases, parse_sections, parse_specs
+    assert parse_releases("Rel19/20") == ["Rel-19", "Rel-20"]
+    assert parse_releases("Rel 21+") == ["Rel-21"]
+    assert parse_specs("TS38.331\nTS38.300") == (["38.331", "38.300"], None)
+    assert parse_specs("NR_AIML_air; TR 38.843") == (["TR 38.843"], "NR_AIML_air")
+    sections, warnings = parse_sections("TS38.331: 5.5.1,5.5.5.1\nTS38.300: 22.2.1-22.2.4", ["38.331", "38.300"])
+    assert sections == {"38.331": "5.5.1, 5.5.5.1", "38.300": "22.2.1-22.2.4"} and not warnings
+    assert parse_sections("22.2.2", ["38.300"]) == ({"38.300": "22.2.2"}, [])
+
+
+def test_wct_portfolio_links_essentiality_mapping_to_existing_ips(client):
+    upload(client, workbook(row()), commit=True)  # one family 203000001 with its DE filing
+    content = wct(
+        Nationalization=[["2030P00001 DE", "2030E00001 DE", "203000001", "3GPP/RAN2", "Rel19/20",
+                          "TS38.331\nTS38.300", "TS38.331: 5.5.1,6.3.2\nTS38.300: 22.2.3",
+                          "Normative work in Rel-20", date(2030, 1, 10), date(2032, 7, 10), date(2030, 1, 10),
+                          "Made-up", None, "Doe, Jane"]],
+        Rest=[["2030P00001WO", "2030E00001 DE", "203000001", None, None, None, None, None, date(2030, 1, 10),
+               None, date(2031, 1, 8), "Made-up (PCT)", "WO2031/000001", "Doe, Jane"],
+              ["2099P99999 DE", None, "209900001", None, None, None, None, None, None, None, None, "Other", None,
+               None]],
+    )
+    preview = wct_upload(client, content, commit=False).json()
+    assert (preview["rows_matched"], preview["mappings_added"], preview["filings_added"]) == (2, 4, 1)
+    assert preview["not_in_portal"] == ["Rest row 3: 2099P99999 DE"]
+    assert only_invention(client)["release_mappings"] == []  # preview saved nothing
+
+    assert wct_upload(client, content, commit=True).json()["committed"]
+    inv = only_invention(client)
+    got = sorted((m["release"]["code"], m["ts_number"], m["clause"], m["sdo_group"], m["candidate_sep"])
+                 for m in inv["release_mappings"])
+    assert got == [
+        ("Rel-19", "38.300", "22.2.3", "3GPP/RAN2", "under_evaluation"),
+        ("Rel-19", "38.331", "5.5.1, 6.3.2", "3GPP/RAN2", "under_evaluation"),
+        ("Rel-20", "38.300", "22.2.3", "3GPP/RAN2", "under_evaluation"),
+        ("Rel-20", "38.331", "5.5.1, 6.3.2", "3GPP/RAN2", "under_evaluation"),
+    ]
+    assert all(m["assessment_notes"] == "Normative work in Rel-20" for m in inv["release_mappings"])
+    patents = {p["internal_file_number"]: p for p in inv["families"][0]["patents"]}
+    assert patents["2030P00001 DE"]["portfolio_category"] == "Nationalization"
+    assert patents["2030P00001 DE"]["national_phase_due"] == "2032-07-10"
+    assert (patents["2030P00001WO"]["kind"], patents["2030P00001WO"]["portfolio_category"]) == ("PCT", "Rest")
+    assert len(client.get("/api/inventions").json()) == 1  # nothing created beyond the filing
+
+    again = wct_upload(client, content, commit=True).json()
+    assert (again["mappings_added"], again["filings_added"], again["fields_filled"],
+            again["differences_flagged"], again["unchanged_rows"]) == (0, 0, 0, 0, 2)
+
+
+def test_wct_portfolio_needs_import_permission(client, user_as):
+    viewer = user_as("Viewer")
+    resp = viewer.post("/api/import/portfolio", files={"file": ("wct.xlsx", wct(Rest=[]))}, data={"commit": "false"})
+    assert resp.status_code == 403
+    assert wct_upload(client, workbook(row()), commit=False).status_code == 422  # not a portfolio workbook

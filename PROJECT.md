@@ -95,6 +95,21 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   all ended = abandoned > subsequent filing > first filing); for existing
   inventions a different suggestion is flagged, not applied.
 
+## Essentiality mapping import (WCT portfolio workbook)
+- Import page, tab "Essentiality mapping (WCT portfolio)" (permission: IP DBMS
+  import). CLI: `python -m app.ipdbms <file> --portfolio [--commit]`.
+- Every sheet with "Internal file number" + "Family / Internal file number" is
+  read; the sheet name is the filing's portfolio category (Granted,
+  Priorities, Nationalization, Rest). National phase entry date per filing.
+- Rows link to existing IPs only (filing number, else family number). A filing
+  missing from the IP DBMS export (mostly the PCT application) is added to its
+  family; families not in the tool are skipped, never created.
+- SSO/SDO group, release ("Rel19/20" = Rel-19 and Rel-20), standard numbers
+  and part/section ("TS38.331: 5.5.1, 6.3.2" per line) become one release
+  mapping per release and TS, candidate SEP "Under evaluation"; relevance is
+  appended to the assessment notes. Same fill-or-flag rules as IP DBMS.
+- A PCT publication listed on a national phase row goes to the PCT filing.
+
 ## Specs & clauses import (Excel)
 - Import page, tab "Specs & clauses" (permission: Edit Standardization).
   "Download template" lists every IP in the portal with its current release

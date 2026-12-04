@@ -4,7 +4,9 @@ A printable version with screenshots: [docs/IPMS-SEP_Quick_Start.pdf](docs/IPMS-
 
 This is a **test version**. It runs only on your own PC, with its own database.
 Nothing you do is shared with colleagues. It starts empty: load data with
-**Import from IP DBMS** (portfolio page) and the Excel export of the IP DBMS search.
+**Import** (portfolio page): first the Excel export of the IP DBMS search, then
+the WCT portfolio workbook (tab "Essentiality mapping") to link releases, specs and
+clauses to those IPs.
 Keep that file out of the tool's folder in Git (Excel files are ignored, but don't
 force-add them).
 

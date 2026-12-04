@@ -20,7 +20,7 @@ def add_mapping(client, inv_id, release_id, candidate="yes", **fields):
 def test_releases_come_from_one_ordered_list(client):
     codes = [r["code"] for r in client.get("/api/releases").json()]
     assert codes[0] == "Rel-8"
-    assert codes[-1] == "Rel-20"
+    assert codes[-1] == "Rel-21"
     assert codes.index("Rel-15") < codes.index("Rel-16")
 
 

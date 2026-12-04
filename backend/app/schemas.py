@@ -153,6 +153,8 @@ class PatentIn(BaseModel):
     additional_reference: OptStr = Field(None, max_length=200)
     next_annuity: OptStr = Field(None, max_length=30)
     next_annuity_due: date | None = None
+    portfolio_category: OptStr = Field(None, max_length=40)
+    national_phase_due: date | None = None
 
 
 class PatentUpdate(BaseModel):
@@ -167,6 +169,8 @@ class PatentUpdate(BaseModel):
     additional_reference: OptStr = Field(None, max_length=200)
     next_annuity: OptStr = Field(None, max_length=30)
     next_annuity_due: date | None = None
+    portfolio_category: OptStr = Field(None, max_length=40)
+    national_phase_due: date | None = None
 
 
 class NoteOut(ORM):
@@ -211,6 +215,8 @@ class PatentOut(ORM):
     additional_reference: str | None
     next_annuity: str | None
     next_annuity_due: date | None
+    portfolio_category: str | None
+    national_phase_due: date | None
 
 
 class FamilyNumberIn(BaseModel):
@@ -352,7 +358,9 @@ class ReleaseMappingIn(BaseModel):
     mapping_type: MappingType | None = None
     ts_number: OptStr = None
     ts_version: OptStr = None
-    clause: OptStr = None
+    clause: OptStr = Field(None, max_length=300)
+    sdo_group: OptStr = Field(None, max_length=60)
+    work_item: OptStr = Field(None, max_length=200)
     claim_chart_ref: OptStr = None
     claim_chart_attachment_id: int | None = None
     assessment_notes: OptStr = None
@@ -365,7 +373,9 @@ class ReleaseMappingUpdate(BaseModel):
     mapping_type: MappingType | None = None
     ts_number: OptStr = None
     ts_version: OptStr = None
-    clause: OptStr = None
+    clause: OptStr = Field(None, max_length=300)
+    sdo_group: OptStr = Field(None, max_length=60)
+    work_item: OptStr = Field(None, max_length=200)
     claim_chart_ref: OptStr = None
     claim_chart_attachment_id: int | None = None
     assessment_notes: OptStr = None
@@ -380,6 +390,8 @@ class ReleaseMappingOut(ORM):
     ts_number: str | None
     ts_version: str | None
     clause: str | None
+    sdo_group: str | None
+    work_item: str | None
     claim_chart_ref: str | None
     claim_chart_attachment_id: int | None
     assessment_notes: str | None
@@ -600,6 +612,22 @@ class SpecsReportOut(BaseModel):
     fields_filled: int
     differences_flagged: int
     unchanged_rows: int
+    not_in_portal: list[str]
+    warnings: list[str]
+    committed: bool
+
+
+class PortfolioReportOut(BaseModel):
+    rows_read: int
+    rows_matched: int
+    filings_added: int
+    numbers_added: int
+    mappings_added: int
+    notes_added: int
+    fields_filled: int
+    differences_flagged: int
+    unchanged_rows: int
+    by_sheet: dict[str, int]
     not_in_portal: list[str]
     warnings: list[str]
     committed: bool

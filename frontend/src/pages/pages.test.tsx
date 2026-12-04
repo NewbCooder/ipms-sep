@@ -194,6 +194,23 @@ describe("Filings, notes and action items", () => {
   });
 });
 
+describe("Portfolio paging", () => {
+  it("shows 25 inventions per page", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      ...inventions[0], id: 100 + i, irn_display: `IRN-PAGE-${String(i + 1).padStart(2, "0")}`, title: `Paged idea ${i + 1}`,
+    }));
+    mockBackend({ "/api/inventions": many });
+    renderApp("/?sort=irn&dir=asc");
+    expect(await screen.findByText("IRN-PAGE-25")).toBeInTheDocument();
+    expect(screen.queryByText("IRN-PAGE-26")).not.toBeInTheDocument();
+    expect(screen.getByText(/showing 1–25/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("IRN-PAGE-26")).toBeInTheDocument();
+    expect(screen.queryByText("IRN-PAGE-01")).not.toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+  });
+});
+
 describe("Import from IP DBMS", () => {
   it("previews first and imports only after confirmation", async () => {
     const commits: string[] = [];
@@ -231,6 +248,20 @@ describe("Import from IP DBMS", () => {
     expect(await screen.findByText("New release / spec mappings")).toBeInTheDocument();
     expect(screen.getByText("Not in the portal, skipped (1)")).toBeInTheDocument();
     expect(calls.some((u) => u.pathname === "/api/import/specs")).toBe(true);
+  });
+
+  it("imports the WCT portfolio workbook from its own tab", async () => {
+    const report = {
+      rows_read: 2, rows_matched: 2, filings_added: 1, numbers_added: 1, mappings_added: 4, notes_added: 0,
+      fields_filled: 3, differences_flagged: 0, unchanged_rows: 0, by_sheet: { Rest: 2 }, not_in_portal: [],
+      warnings: [], committed: false,
+    };
+    const { calls } = mockBackend({ "POST /api/import/portfolio": report });
+    renderApp("/import?kind=portfolio");
+    await userEvent.upload(await screen.findByLabelText("WCT portfolio workbook"), new File(["x"], "wct.xlsx"));
+    await userEvent.click(screen.getByRole("button", { name: "Preview changes" }));
+    expect(await screen.findByText("New filings added to their family")).toBeInTheDocument();
+    expect(calls.some((u) => u.pathname === "/api/import/portfolio")).toBe(true);
   });
 
   it("shows the portfolio Import button to people allowed to import", async () => {

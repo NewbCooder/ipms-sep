@@ -2,17 +2,17 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { apiUpload } from "../api/client";
 import { useApiMutation } from "../api/hooks";
-import type { ImportReport, SpecsReport } from "../api/types";
+import type { ImportReport, PortfolioReport, SpecsReport } from "../api/types";
 import { useAuth } from "../auth";
 import { ExportButton } from "../components/ExportButton";
 import { Button, ErrorText } from "../components/form";
 import { Card, NoPermission } from "../components/ui";
 
-type AnyReport = ImportReport | SpecsReport;
+type AnyReport = ImportReport | SpecsReport | PortfolioReport;
 type Line = { key: string; label: string; warn?: boolean };
 
 interface Kind {
-  id: "ipdbms" | "specs";
+  id: "ipdbms" | "portfolio" | "specs";
   title: string;
   endpoint: string;
   permission: "ipdbms.import" | "standardization.edit";
@@ -58,6 +58,43 @@ const KINDS: Kind[] = [
       { key: "unchanged_filings", label: "Filings with nothing new" },
     ],
     ignore: ["unchanged_filings"],
+  },
+  {
+    id: "portfolio",
+    title: "Essentiality mapping (WCT portfolio)",
+    endpoint: "/api/import/portfolio",
+    permission: "ipdbms.import",
+    fileLabel: "WCT portfolio workbook",
+    intro: (
+      <>
+        <p>
+          The WCT portfolio workbook: one sheet per portfolio category (e.g. Granted, Priorities, Nationalization,
+          Rest), with the essentiality mapping columns (SSO/SDO group, release, study/work item or standard number,
+          part/section, relevance).
+        </p>
+        <ul className="list-disc pl-5">
+          <li>Rows are linked to the IPs already in the portal by internal file number and family number.</li>
+          <li>
+            Each release and specification becomes a release mapping (candidate SEP “Under evaluation”) with its
+            clauses; “Rel19/20” gives both releases. Relevance goes to the assessment notes.
+          </li>
+          <li>Portfolio category and national phase entry date are recorded per filing.</li>
+          <li>Filings missing from the IP DBMS export (e.g. the PCT application) are added to their family.</li>
+          <li>Nothing is overwritten: differences are flagged for review. Families not in the portal are skipped.</li>
+        </ul>
+      </>
+    ),
+    lines: [
+      { key: "rows_matched", label: "Rows linked to IPs in the portal" },
+      { key: "mappings_added", label: "New release / spec mappings" },
+      { key: "filings_added", label: "New filings added to their family" },
+      { key: "numbers_added", label: "New publication / grant numbers" },
+      { key: "notes_added", label: "New notes" },
+      { key: "fields_filled", label: "Empty fields filled in" },
+      { key: "differences_flagged", label: "Differences flagged for review (not changed)", warn: true },
+      { key: "unchanged_rows", label: "Rows with nothing new" },
+    ],
+    ignore: ["rows_matched", "unchanged_rows"],
   },
   {
     id: "specs",

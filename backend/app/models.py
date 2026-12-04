@@ -317,6 +317,9 @@ class Patent(TimestampMixin, Base):
     additional_reference: Mapped[str | None] = mapped_column(String(200))
     next_annuity: Mapped[str | None] = mapped_column(String(30))
     next_annuity_due: Mapped[date | None] = mapped_column(Date)
+    # WCT portfolio sheet: Granted / Priorities / Nationalization / Rest, and its national phase entry date.
+    portfolio_category: Mapped[str | None] = mapped_column(String(40))
+    national_phase_due: Mapped[date | None] = mapped_column(Date)
 
     family: Mapped[PatentFamily] = relationship(back_populates="patents")
     notes: Mapped[list["FilingNote"]] = relationship(
@@ -412,10 +415,12 @@ class ReleaseMapping(TimestampMixin, Base):
     candidate_sep: Mapped[CandidateSEP] = mapped_column(
         enum_type(CandidateSEP), default=CandidateSEP.NOT_YET_EVALUATED
     )
+    sdo_group: Mapped[str | None] = mapped_column(String(60))  # e.g. 3GPP/RAN2
+    work_item: Mapped[str | None] = mapped_column(String(200))  # study/work item, e.g. NR_AIML_air
     mapping_type: Mapped[MappingType | None] = mapped_column(enum_type(MappingType))
     ts_number: Mapped[str | None] = mapped_column(String(20))
     ts_version: Mapped[str | None] = mapped_column(String(20))
-    clause: Mapped[str | None] = mapped_column(String(50))
+    clause: Mapped[str | None] = mapped_column(String(300))
     claim_chart_ref: Mapped[str | None] = mapped_column(String(500))  # file name or link, never the file
     claim_chart_attachment_id: Mapped[int | None] = mapped_column(ForeignKey("attachments.id", ondelete="SET NULL"))
     assessment_notes: Mapped[str | None] = mapped_column(Text)
