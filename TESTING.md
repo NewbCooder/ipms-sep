@@ -93,8 +93,23 @@ starts the version you have. So when the owner announces an update or a new expo
 close IPMS-SEP and start it again.
 
 (Logs of updates: `update.log`. To switch automatic updates off on a PC, create an empty
-file `desktop
-o-auto-update` in the tool folder.)
+file `desktop\no-auto-update` in the tool folder.)
+
+## Working together
+
+When your PC uses the shared folder, what you change in IPMS-SEP (notes, action items,
+mappings, TDocs, documents, ...) reaches the colleagues' copies within a minute or two
+(OneDrive needs a moment to sync). The header shows **Shared · 1 min ago**; click it to
+share at once. **Not shared** means this PC has no shared folder yet: your changes are
+kept and are sent once you set one.
+
+- If two people change the same field differently before their changes meet, neither is
+  overwritten: both PCs show the difference on the IP's page ("Another PC"). Choose
+  **Use the other PC's value** or **Keep this tool's value**; the choice reaches the others.
+- Everyone keeps their own sign-in on their own PC. Colleagues' names appear in the
+  history of the changes they made.
+- Leave the **IPMS-SEP sync** folder inside the shared folder alone: it is how the PCs
+  exchange changes.
 
 ## If something goes wrong
 

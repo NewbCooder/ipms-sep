@@ -265,6 +265,10 @@ export function mockBackend(overrides: Record<string, RouteValue> = {}) {
     "/api/contributions": [],
     "/api/change-requests": [],
     "/api/action-items/mine": { is_ip_team: true, inventor: [], ip_team: [] },
+    "/api/sync/status": {
+      enabled: true, folder: "C:/Teams/IPMS-SEP", device: "PC-1", last_sync_at: new Date().toISOString(),
+      last_error: null, sent: 0, received: 0, waiting: 0, conflicts: 0, pending_out: 0, other_pcs: [],
+    },
     ...overrides,
   };
   const calls: URL[] = [];

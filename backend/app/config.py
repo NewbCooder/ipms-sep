@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # Built screens served by the backend (desktop/test mode). Empty = don't serve them.
     ui_dir: str | None = str(Path(__file__).resolve().parents[2] / "desktop" / "ui")
 
+    # Shared folder (e.g. a Teams/SharePoint folder synced with OneDrive). When set, this copy
+    # shares its changes and documents with the other copies through it (see app/sync).
+    shared_folder: str | None = None
+    sync_interval_seconds: int = 60
+
     # Origins allowed to call the API from a browser (the React dev server).
     cors_origins: list[str] = ["http://localhost:5173"]
 

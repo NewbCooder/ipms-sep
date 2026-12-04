@@ -45,6 +45,12 @@ def enum_type(enum_cls) -> SAEnum:
     )
 
 
+class SyncMixin:
+    """Records shared between PCs (app/sync): a global id, the same on every copy."""
+
+    uid: Mapped[str | None] = mapped_column(String(36), unique=True, index=True)
+
+
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -165,7 +171,7 @@ contribution_change_requests = Table(
 # --- Invention and patents --------------------------------------------------
 
 
-class Invention(TimestampMixin, OwnershipMixin, Base):
+class Invention(SyncMixin, TimestampMixin, OwnershipMixin, Base):
     __tablename__ = "inventions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -269,7 +275,7 @@ class Invention(TimestampMixin, OwnershipMixin, Base):
         return sum(1 for n in self.open_action_items if n.action_owner == ActionOwner.INVENTOR)
 
 
-class PatentFamily(TimestampMixin, Base):
+class PatentFamily(SyncMixin, TimestampMixin, Base):
     __tablename__ = "patent_families"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -294,7 +300,7 @@ class PatentFamily(TimestampMixin, Base):
     )
 
 
-class Patent(TimestampMixin, Base):
+class Patent(SyncMixin, TimestampMixin, Base):
     """One filing (family member per jurisdiction), with its own status.
 
     The first filing is the one filed on the family's priority date; every other
@@ -337,7 +343,7 @@ class Patent(TimestampMixin, Base):
         return "first" if self.filing_date == priority else "subsequent"
 
 
-class FamilyNumber(TimestampMixin, Base):
+class FamilyNumber(SyncMixin, TimestampMixin, Base):
     """Publication, grant and national-phase numbers. Many per family."""
 
     __tablename__ = "family_numbers"
@@ -357,7 +363,7 @@ class FamilyNumber(TimestampMixin, Base):
 # --- Standardization --------------------------------------------------------
 
 
-class Contribution(TimestampMixin, OwnershipMixin, Base):
+class Contribution(SyncMixin, TimestampMixin, OwnershipMixin, Base):
     """A 3GPP contribution (TDoc)."""
 
     __tablename__ = "contributions"
@@ -381,7 +387,7 @@ class Contribution(TimestampMixin, OwnershipMixin, Base):
         return [cr.id for cr in self.change_requests]
 
 
-class ChangeRequest(TimestampMixin, OwnershipMixin, Base):
+class ChangeRequest(SyncMixin, TimestampMixin, OwnershipMixin, Base):
     __tablename__ = "change_requests"
     __table_args__ = (UniqueConstraint("spec_number", "cr_number", name="uq_change_requests_spec_cr"),)
 
@@ -405,7 +411,7 @@ class ChangeRequest(TimestampMixin, OwnershipMixin, Base):
 # --- SEP assessment and ETSI reporting -------------------------------------
 
 
-class ReleaseMapping(TimestampMixin, Base):
+class ReleaseMapping(SyncMixin, TimestampMixin, Base):
     __tablename__ = "release_mappings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -431,7 +437,7 @@ class ReleaseMapping(TimestampMixin, Base):
     claim_chart_attachment: Mapped["Attachment | None"] = relationship()
 
 
-class ETSIDeclaration(TimestampMixin, Base):
+class ETSIDeclaration(SyncMixin, TimestampMixin, Base):
     __tablename__ = "etsi_declarations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -453,7 +459,7 @@ class ETSIDeclaration(TimestampMixin, Base):
         return [a.id for a in self.attachments]
 
 
-class Attachment(TimestampMixin, Base):
+class Attachment(SyncMixin, TimestampMixin, Base):
     """An uploaded document. The file lives on disk under a random name; this row keeps its details."""
 
     __tablename__ = "attachments"
@@ -474,7 +480,7 @@ class Attachment(TimestampMixin, Base):
 # --- Notes and action items ---------------------------------------------------
 
 
-class FilingNote(TimestampMixin, Base):
+class FilingNote(SyncMixin, TimestampMixin, Base):
     """A dated remark on an invention, usually on one filing (IP DBMS tasks/time limits).
 
     Some notes are action items: they then have an owner (IP team or inventor) and
@@ -553,3 +559,50 @@ class CorpMismatch(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     invention: Mapped[Invention] = relationship(back_populates="mismatches")
+
+
+# --- Sharing between PCs (app/sync) -------------------------------------------------
+
+
+class SyncState(Base):
+    """Small settings of this copy, e.g. its device id."""
+
+    __tablename__ = "sync_state"
+
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text)
+
+
+class SyncOutbox(Base):
+    """Changes made on this PC, waiting to be written to the shared folder."""
+
+    __tablename__ = "sync_outbox"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    op: Mapped[str] = mapped_column(Text)  # JSON
+    written: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+
+
+class SyncApplied(Base):
+    """Changes from other PCs already applied here (by change id)."""
+
+    __tablename__ = "sync_applied"
+
+    op_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+
+
+class SyncAlias(Base):
+    """Two global ids for the same record (created on two PCs before they synced)."""
+
+    __tablename__ = "sync_aliases"
+
+    uid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    target_uid: Mapped[str] = mapped_column(String(36))
+
+
+class SyncTombstone(Base):
+    """Records deleted (here or elsewhere): later changes to them are ignored."""
+
+    __tablename__ = "sync_tombstones"
+
+    uid: Mapped[str] = mapped_column(String(36), primary_key=True)

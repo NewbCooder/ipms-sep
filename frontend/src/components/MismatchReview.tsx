@@ -6,11 +6,12 @@ import { humanizeField } from "../lib/labels";
 import { Button, ErrorText } from "./form";
 import { Badge, DataTable, dash } from "./ui";
 
-const SOURCE_LABELS = { corp_check: "Corporate check", ip_dbms_import: "IP DBMS import" } as const;
+const SOURCE_LABELS = { corp_check: "Corporate check", ip_dbms_import: "IP DBMS import", sync: "Another PC" } as const;
 
 /**
- * Differences between this tool and corporate IPMS / the IP DBMS export. Nothing is changed
- * until a person decides: accept the IP DBMS value, or keep the tool's value.
+ * Differences with corporate IPMS, the IP DBMS export, or another PC (a value changed
+ * differently on two PCs). Nothing is changed until a person decides; the decision is then
+ * shared with the other PCs.
  */
 export function MismatchReview({ mismatches }: { mismatches: Mismatch[] }) {
   const { can } = useAuth();
@@ -22,7 +23,7 @@ export function MismatchReview({ mismatches }: { mismatches: Mismatch[] }) {
     <div className="space-y-2">
       <ErrorText error={accept.error ?? keep.error} />
       <DataTable
-        headers={["Field", "In this tool", "In corporate IPMS / IP DBMS", "Source", ""]}
+        headers={["Field", "In this tool", "Other value", "Source", ""]}
         rows={mismatches.map((m) => [
           humanizeField(m.field),
           <div className="max-h-40 overflow-auto whitespace-pre-line">{dash(m.local_value)}</div>,
@@ -34,13 +35,13 @@ export function MismatchReview({ mismatches }: { mismatches: Mismatch[] }) {
           <Badge tone="muted">{SOURCE_LABELS[m.source]}</Badge>,
           review ? (
             <span className="inline-flex flex-wrap gap-1">
-              {m.source === "ip_dbms_import" && can("idea.edit") && (
+              {m.source !== "corp_check" && can("idea.edit") && (
                 <Button size="sm" disabled={busy} onClick={() => accept.mutate(m.id)}>
-                  Use IP DBMS value
+                  {m.source === "sync" ? "Use the other PC's value" : "Use IP DBMS value"}
                 </Button>
               )}
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => keep.mutate(m.id)}>
-                {m.source === "ip_dbms_import" ? "Keep this tool's value" : "Mark reviewed"}
+                {m.source === "corp_check" ? "Mark reviewed" : "Keep this tool's value"}
               </Button>
             </span>
           ) : null,

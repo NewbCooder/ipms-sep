@@ -60,6 +60,15 @@ def _checked_per_record(user: CurrentUser) -> User:
 CHECKED_PER_RECORD = Depends(_checked_per_record)
 
 
+def _any_signed_in_user(user: CurrentUser) -> User:
+    return user
+
+
+# For write routes every signed-in user may use and that change no data themselves
+# (e.g. "sync now"). Marks the route as reviewed.
+ANY_SIGNED_IN_USER = Depends(_any_signed_in_user)
+
+
 def require_admin(user: CurrentUser) -> User:
     if not (user.is_active and user.is_admin):
         raise HTTPException(status_code=403, detail="Only the admin can do this.")

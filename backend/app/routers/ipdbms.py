@@ -7,7 +7,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from sqlalchemy.types import JSON, Date, DateTime
+from sqlalchemy.types import JSON, Boolean, Date, DateTime, Integer
 from sqlalchemy.types import Enum as SAEnum
 
 from .. import schemas as s
@@ -18,6 +18,9 @@ from ..ipdbms import ImportFileError, import_export, read_export
 from ..ipdbms.portfolio import import_portfolio
 from ..ipdbms.specs import build_template, import_specs
 from ..rules import ensure_declarations_stay_valid
+from ..sync.capture import share_review
+from ..sync.registry import BY_NAME
+from ..sync.service import publish_import_file
 from ..models import (
     AuditLog,
     CorpMismatch,
@@ -56,7 +59,8 @@ async def import_ipdbms(db: DB, user: CurrentUser, file: UploadFile = File(...),
     if commit:
         db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
                         action=AuditAction.CREATE, field="ip_dbms",
-                        new_value=json.dumps({"file": file.filename, **report.as_dict()})))
+                        new_value=json.dumps({"file": file.filename, "sha256": publish_import_file(content, file.filename),
+                                               **report.as_dict()})))
         db.commit()
     return report.as_dict()
 
@@ -85,7 +89,8 @@ async def import_specs_sheet(db: DB, user: CurrentUser, file: UploadFile = File(
     if commit:
         db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
                         action=AuditAction.CREATE, field="specs_and_clauses",
-                        new_value=json.dumps({"file": file.filename, **report.as_dict()})))
+                        new_value=json.dumps({"file": file.filename, "sha256": publish_import_file(content, file.filename),
+                                               **report.as_dict()})))
         db.commit()
     return report.as_dict()
 
@@ -104,7 +109,8 @@ async def import_portfolio_sheet(db: DB, user: CurrentUser, file: UploadFile = F
     if commit:
         db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
                         action=AuditAction.CREATE, field="wct_portfolio",
-                        new_value=json.dumps({"file": file.filename, **report.as_dict()})))
+                        new_value=json.dumps({"file": file.filename, "sha256": publish_import_file(content, file.filename),
+                                               **report.as_dict()})))
         db.commit()
     return report.as_dict()
 
@@ -220,6 +226,8 @@ ACCEPTABLE = {
     "FamilyNumber": FamilyNumber,
     "ReleaseMapping": ReleaseMapping,
 }
+# Clashes between PCs can be on any shared record.
+ACCEPTABLE_SYNC = BY_NAME
 
 
 def _parse_value(column, text: str | None):
@@ -233,20 +241,32 @@ def _parse_value(column, text: str | None):
     if isinstance(col_type, Date):
         return date.fromisoformat(text)
     if isinstance(col_type, JSON):
+        try:
+            value = json.loads(text)
+            if isinstance(value, list):
+                return value
+        except ValueError:
+            pass
         return [p.strip() for p in text.split(";") if p.strip()]
+    if isinstance(col_type, Boolean):
+        return text.strip().lower() in ("true", "1", "yes")
+    if isinstance(col_type, Integer):
+        return int(text)
     return text
 
 
 @router.post("/mismatches/{mismatch_id}/accept", dependencies=[require(P.CORP_CHECK), require(P.IDEA_EDIT)],
              response_model=s.MismatchOut)
 def accept_mismatch(mismatch_id: int, db: DB, user: CurrentUser):
-    """Take the IP DBMS value into the tool (import differences only)."""
+    """Take the other value into the tool: the IP DBMS value, or the value from another PC."""
     mismatch = get_or_404(db, CorpMismatch, mismatch_id)
-    if mismatch.source != MismatchSource.IP_DBMS_IMPORT or mismatch.entity_type not in ACCEPTABLE:
+    allowed = ACCEPTABLE_SYNC if mismatch.source == MismatchSource.SYNC else (
+        ACCEPTABLE if mismatch.source == MismatchSource.IP_DBMS_IMPORT else {})
+    if mismatch.entity_type not in allowed:
         raise HTTPException(status_code=409, detail="Only IP DBMS import differences can be accepted here.")
     if mismatch.resolved:
         raise HTTPException(status_code=409, detail="This difference has already been reviewed.")
-    model = ACCEPTABLE[mismatch.entity_type]
+    model = allowed[mismatch.entity_type]
     target = db.get(model, mismatch.entity_id)
     if target is None:
         raise HTTPException(status_code=409, detail="The record has been deleted since; mark it reviewed instead.")
@@ -262,5 +282,6 @@ def accept_mismatch(mismatch_id: int, db: DB, user: CurrentUser):
     mismatch.resolved = True
     mismatch.resolved_by_id = user.id
     mismatch.resolved_at = utcnow()
+    share_review(db, mismatch, keep_local=False)
     db.commit()
     return mismatch

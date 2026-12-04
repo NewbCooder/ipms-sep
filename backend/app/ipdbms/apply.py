@@ -12,6 +12,7 @@
   twice adds nothing.
 """
 
+from ..sync.capture import not_shared
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
@@ -399,10 +400,11 @@ class Importer:
 def import_export(db: Session, parsed: ParsedExport, *, user_id: int | None, commit: bool,
                   today: date | None = None) -> ImportReport:
     """Apply the export. With commit=False nothing is saved (a preview)."""
-    report = Importer(db, user_id, today).run(parsed)
-    if commit:
-        db.commit()
-        report.committed = True
-    else:
-        db.rollback()
+    with not_shared(db):
+        report = Importer(db, user_id, today).run(parsed)
+        if commit:
+            db.commit()
+            report.committed = True
+        else:
+            db.rollback()
     return report

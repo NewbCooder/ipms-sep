@@ -6,12 +6,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from . import audit  # noqa: F401  (registers the audit log hook)
+from . import sync
+from .sync.service import configured_folder
+from .sync.uids import backfill
 from .config import get_settings
 from .db import SessionLocal
 from .local_users import sync_local_users
 from .security import sync_roles
 from .reference.releases import sync_releases
 from .routers import admin, attachments, auth, export, inventions, ipdbms, reference, standards
+from .routers import sync as sync_router
 from .rules import RuleViolation
 from .ui import mount_ui
 
@@ -23,9 +27,18 @@ async def lifespan(_app: FastAPI):
             sync_releases(db)
             sync_roles(db)
             sync_local_users(db)
+            if backfill(db):  # once, after the update that added global ids
+                db.commit()
         except OperationalError as exc:
             raise RuntimeError("Database is not set up. From backend/, run: alembic upgrade head") from exc
+    settings = get_settings()
+    folder = configured_folder()
+    stop = sync.start_background(SessionLocal, folder, settings.sync_interval_seconds) if folder else None
+    if stop is None:
+        sync.run_pass(SessionLocal, None)  # status only: sharing is off
     yield
+    if stop is not None:
+        stop.set()
 
 
 app = FastAPI(title="IPMS-SEP", version="0.1.0", lifespan=lifespan)
@@ -59,6 +72,7 @@ app.include_router(standards.router)
 app.include_router(attachments.router)
 app.include_router(export.router)
 app.include_router(ipdbms.router)
+app.include_router(sync_router.router)
 
 # Must come last: it answers every path the API doesn't.
 mount_ui(app)

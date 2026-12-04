@@ -69,6 +69,7 @@ class NoteSource(StrEnum):
 
 
 class MismatchSource(StrEnum):
+    SYNC = "sync"  # changed differently on two PCs before they synced
     CORP_CHECK = "corp_check"
     IP_DBMS_IMPORT = "ip_dbms_import"
 

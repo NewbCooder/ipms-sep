@@ -18,6 +18,13 @@ USER_PASSWORD = "user-test-password-123"
 _counter = itertools.count(1)
 
 
+@pytest.fixture(autouse=True)
+def _no_real_shared_folder(tmp_path_factory, monkeypatch):
+    """Tests never see this PC's real shared folder (they would copy files into it)."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("localappdata")))
+    monkeypatch.setattr(get_settings(), "shared_folder", None)
+
+
 @pytest.fixture
 def db_session(tmp_path, monkeypatch):
     """A fresh in-memory database for each test. The app's lifespan is not run,

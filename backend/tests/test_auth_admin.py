@@ -5,7 +5,7 @@ from fastapi.routing import APIRoute
 from sqlalchemy import select
 
 import app.admin as admin_cli
-from app.deps import CHECKED_PER_RECORD
+from app.deps import ANY_SIGNED_IN_USER, CHECKED_PER_RECORD
 from app.main import app
 from app.models import User
 from tests.conftest import ADMIN_PASSWORD, USER_PASSWORD, sign_in
@@ -145,7 +145,7 @@ def _protected_routes():
     for route in _api_routes():
         # Routes checked per record (e.g. an inventor closing their own action item) are tested
         # on their own in test_ipdbms.py.
-        if route.dependencies and CHECKED_PER_RECORD not in route.dependencies:
+        if route.dependencies and not {CHECKED_PER_RECORD, ANY_SIGNED_IN_USER} & set(route.dependencies):
             for method in route.methods - {"HEAD"}:
                 yield method, re.sub(r"\{[^}]+\}", "1", route.path)
 

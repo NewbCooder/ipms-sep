@@ -13,11 +13,13 @@ from sqlalchemy import event, insert, inspect
 from sqlalchemy.orm import Session
 
 from .enums import AuditAction
-from .models import AuditLog, Invention, PatentFamily, UserSession, utcnow
+from .models import (
+    AuditLog, Invention, PatentFamily, SyncAlias, SyncApplied, SyncOutbox, SyncState, SyncTombstone, UserSession, utcnow,
+)
 
-NOT_AUDITED = (AuditLog, UserSession)
+NOT_AUDITED = (AuditLog, UserSession, SyncState, SyncOutbox, SyncApplied, SyncAlias, SyncTombstone)
 
-SKIP_FIELDS = {"id", "created_at", "updated_at"}
+SKIP_FIELDS = {"id", "uid", "created_at", "updated_at"}
 # Never written to the audit log: secrets, and sign-in bookkeeping that would only add noise.
 SECRET_OR_NOISY_FIELDS = {"password_hash", "failed_logins", "locked_until", "last_login_at"}
 

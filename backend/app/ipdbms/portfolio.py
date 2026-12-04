@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..enums import CandidateSEP, FamilyNumberKind, NoteSource, PatentStatus
 from ..models import FilingNote, Patent, PatentFamily, Release, ReleaseMapping
+from ..sync.capture import not_shared
 from .apply import Importer, _same
 from .parse import SHEET, ImportFileError, clean_text, norm_number, office_and_kind, to_date
 
@@ -325,10 +326,11 @@ class PortfolioImporter(Importer):
 
 
 def import_portfolio(db: Session, content: bytes, *, commit: bool) -> PortfolioReport:
-    report = PortfolioImporter(db, PortfolioReport()).run(content)
-    if commit:
-        db.commit()
-        report.committed = True
-    else:
-        db.rollback()
+    with not_shared(db):
+        report = PortfolioImporter(db, PortfolioReport()).run(content)
+        if commit:
+            db.commit()
+            report.committed = True
+        else:
+            db.rollback()
     return report

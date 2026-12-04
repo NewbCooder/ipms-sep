@@ -15,7 +15,7 @@ export type PatentStatus = "pending" | "granted" | "refused" | "lapsed" | "withd
 export type ActionOwner = "ip_team" | "inventor";
 export type ActionStatus = "open" | "done";
 export type NoteSource = "ip_dbms" | "wct_portfolio" | "manual";
-export type MismatchSource = "corp_check" | "ip_dbms_import";
+export type MismatchSource = "corp_check" | "ip_dbms_import" | "sync";
 export type IRNSource = "manual" | "synced";
 export type AuditAction = "create" | "update" | "delete" | "link" | "unlink" | "export";
 export type AttachmentKind = "disclosure" | "claim_chart" | "declaration" | "other";
@@ -335,4 +335,18 @@ export interface PortfolioReport {
   not_in_portal: string[];
   warnings: string[];
   committed: boolean;
+}
+
+export interface SyncStatus {
+  enabled: boolean;
+  folder: string | null;
+  device: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+  sent: number;
+  received: number;
+  waiting: number;
+  conflicts: number;
+  pending_out: number;
+  other_pcs: { device: string; changes: number; last_change_at: string | null }[];
 }

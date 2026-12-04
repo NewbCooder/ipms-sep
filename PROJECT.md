@@ -254,8 +254,30 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   the owner drops them in the team's Teams/SharePoint folder; each user's
   OneDrive-synced path is asked once and kept in
   `%LOCALAPPDATA%\IPMS-SEP\shared-folder.txt`; imported at start like `data/`.
-- Each copy still has its own database: users' own edits are not shared. A
-  central server is the step for that (see Architecture).
+- Each copy has its own database; edits are shared through the same shared
+  folder (see "Sharing edits between PCs").
+
+## Sharing edits between PCs (`app/sync`)
+- No server: each PC appends its changes to
+  `<shared folder>/IPMS-SEP sync/changes/<device>.jsonl` (only that PC writes
+  that file, so OneDrive never merges two writers) and copies uploaded
+  documents to `files/`. A pass every 60 s (and "Shared · …" in the header,
+  click = now): send this PC's outbox, read the others' files, apply what is new.
+- Shared records carry a global `uid`. Records from the Excel files get an id
+  derived from their business key (`sync/uids.py`, numbered variants for
+  duplicates), so every PC that imports the same files has the same ids.
+  Hand-made records get a random id. Imports are never sent as changes: each
+  PC imports the same files (Import-page uploads are copied to the folder).
+- Changes are recorded at flush in `sync_outbox` (same transaction).
+  An update carries old and new value: applied when this PC still has the old
+  value; a different value here → flag (source "sync", "Use the other PC's
+  value" / "Keep this tool's value"); the decision is shared and closes the
+  flag on every PC. Never overwrites silently.
+- A change for a record this PC doesn't have yet waits (e.g. before importing
+  a newer export). Deletes leave tombstones.
+- Accounts stay per PC. Authors from other PCs appear as inactive users
+  (no password) matched by username, so history shows who changed what.
+- Folder: `IPMS_SHARED_FOLDER`, else `%LOCALAPPDATA%\IPMS-SEP\shared-folder.txt`.
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.

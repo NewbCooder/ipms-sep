@@ -277,3 +277,38 @@ describe("Import from IP DBMS", () => {
     expect(screen.queryByRole("link", { name: "Import" })).not.toBeInTheDocument();
   });
 });
+
+describe("Sharing with other PCs", () => {
+  it("shows in the header that changes are shared", async () => {
+    mockBackend();
+    renderApp("/");
+    expect(await screen.findByRole("button", { name: /Shared · just now/ })).toBeInTheDocument();
+  });
+
+  it("says when this PC is not linked to a shared folder", async () => {
+    mockBackend({
+      "/api/sync/status": {
+        enabled: false, folder: null, device: "PC-1", last_sync_at: null, last_error: null, sent: 0, received: 0,
+        waiting: 0, conflicts: 0, pending_out: 3, other_pcs: [],
+      },
+    });
+    renderApp("/");
+    expect(await screen.findByText("Not shared")).toBeInTheDocument();
+  });
+
+  it("offers both values when two PCs changed the same field", async () => {
+    const clash = {
+      id: 77, invention_id: 1, source: "sync", entity_type: "Invention", entity_id: 1, attribute: "title",
+      field: "Invention · title (changed by Bob)", local_value: "Mine", corporate_value: "Theirs",
+      detected_at: "2026-12-04T10:00:00Z", resolved: false, resolved_by_id: null, resolved_at: null,
+    };
+    const { writes } = mockBackend({
+      "/api/inventions/1": { ...detail, open_mismatches: [clash], open_mismatch_count: 1 },
+      "POST /api/mismatches/77/accept": { ...clash, resolved: true },
+    });
+    renderApp("/inventions/1");
+    await userEvent.click(await screen.findByRole("button", { name: "Use the other PC's value" }));
+    await waitFor(() => expect(writes.map((w) => w.path)).toContain("/api/mismatches/77/accept"));
+    expect(screen.getByRole("button", { name: "Keep this tool's value" })).toBeInTheDocument();
+  });
+});

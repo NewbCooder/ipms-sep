@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { useAuth, useMe } from "../auth";
+import { SyncIndicator } from "./SyncIndicator";
 
 function UserMenu() {
   const me = useMe();
@@ -8,6 +9,7 @@ function UserMenu() {
   const link = "rounded px-2 py-1 text-sm text-white/90 hover:bg-white/15 hover:text-white";
   return (
     <nav aria-label="Account" className="flex items-center gap-1">
+      <SyncIndicator />
       {me.is_admin && (
         <NavLink to="/admin" className={({ isActive }) => `${link} ${isActive ? "bg-white/20 text-white" : ""}`}>
           Admin

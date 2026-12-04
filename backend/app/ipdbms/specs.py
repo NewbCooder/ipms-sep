@@ -14,6 +14,7 @@ Columns are found by header text, with common alternatives, so a sheet made by h
 """
 
 import re
+from ..sync.capture import not_shared
 from dataclasses import asdict, dataclass, field
 from io import BytesIO
 
@@ -208,6 +209,11 @@ class _Flagger(_FlagHelper):
 
 
 def import_specs(db: Session, content: bytes, *, commit: bool) -> SpecsReport:
+    with not_shared(db):
+        return _import_specs(db, content, commit=commit)
+
+
+def _import_specs(db: Session, content: bytes, *, commit: bool) -> SpecsReport:
     rows, warnings = _read_rows(content)
     report = SpecsReport(rows_read=len(rows), warnings=warnings)
     flagger = _Flagger(db, report)

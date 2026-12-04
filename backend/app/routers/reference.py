@@ -11,6 +11,7 @@ from ..corpip import get_corp_ip_link
 from ..deps import CurrentUser, DB, get_or_404, require
 from ..enums import Permission as P
 from ..models import CorpMismatch, Release, User, utcnow
+from ..sync.capture import share_review
 
 router = APIRouter(prefix="/api", tags=["reference"])
 
@@ -58,5 +59,6 @@ def resolve_mismatch(mismatch_id: int, db: DB, user: CurrentUser):
         mismatch.resolved = True
         mismatch.resolved_by_id = user.id
         mismatch.resolved_at = utcnow()
+        share_review(db, mismatch, keep_local=True)
         db.commit()
     return mismatch

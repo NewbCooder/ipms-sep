@@ -63,7 +63,7 @@ def already_imported(db, digest: str) -> bool:
         AuditLog.entity_type == "Import", AuditLog.new_value.contains(digest)).limit(1)) is not None
 
 
-def run(*folders: Path) -> int:
+def run(*folders: Path, session_factory=None) -> int:
     files = [p for folder in folders if folder.is_dir()
              for p in sorted(folder.glob("*.xlsx")) if not p.name.startswith("~$")]
     todo = []
@@ -85,7 +85,7 @@ def run(*folders: Path) -> int:
             print(f"Skipped {path.name}: not an IP DBMS export, WCT portfolio workbook or specs & clauses sheet.")
             continue
         todo.append((ORDER[kind], path.name, kind, content, digest))
-    with SessionLocal() as db:
+    with (session_factory or SessionLocal)() as db:
         sync_releases(db)
         for _, name, kind, content, digest in sorted(todo, key=lambda t: (t[0], t[1])):
             if already_imported(db, digest):

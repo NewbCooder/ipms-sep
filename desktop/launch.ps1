@@ -315,6 +315,7 @@ if (-not (Test-Path $UiIndex)) {
 
 if ($SetSharedFolder) {
     Get-SharedFolder -Ask | Out-Null
+    Say 'If IPMS-SEP is open, close it and start it again to use this folder.'
     Read-Host '  Press Enter to close'
     exit 0
 }
@@ -389,6 +390,12 @@ if (-not (Test-Server)) {
     }
 
     # 3. Start the server, reachable from this PC only
+    # Changes and documents are shared with the other PCs through the shared folder (app/sync).
+    if ($Shared) {
+        $env:IPMS_SHARED_FOLDER = $Shared
+    } else {
+        Remove-Item Env:IPMS_SHARED_FOLDER -ErrorAction SilentlyContinue
+    }
     Say 'Starting IPMS-SEP...'
     $server = Start-Process -FilePath $Py `
         -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$Port") `

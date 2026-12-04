@@ -631,3 +631,23 @@ class PortfolioReportOut(BaseModel):
     not_in_portal: list[str]
     warnings: list[str]
     committed: bool
+
+
+class SyncPCOut(BaseModel):
+    device: str
+    changes: int
+    last_change_at: str | None
+
+
+class SyncStatusOut(BaseModel):
+    enabled: bool
+    folder: str | None
+    device: str | None
+    last_sync_at: datetime | None
+    last_error: str | None
+    sent: int
+    received: int
+    waiting: int
+    conflicts: int
+    pending_out: int
+    other_pcs: list[SyncPCOut]
