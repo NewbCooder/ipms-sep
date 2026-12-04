@@ -9,6 +9,8 @@ from io import BytesIO
 from openpyxl import Workbook
 
 from app.ipdbms.parse import COLUMNS, office_and_kind, parse_tasks
+from app.models import AuditLog
+from sqlalchemy import func, select
 
 TODAY = date.today()
 RECENT = (TODAY - timedelta(days=5)).strftime("%d.%m.%Y")
@@ -431,3 +433,31 @@ def test_wct_portfolio_needs_import_permission(client, user_as):
     resp = viewer.post("/api/import/portfolio", files={"file": ("wct.xlsx", wct(Rest=[]))}, data={"commit": "false"})
     assert resp.status_code == 403
     assert wct_upload(client, workbook(row()), commit=False).status_code == 422  # not a portfolio workbook
+
+
+# --- Data folder (imported by the desktop launcher at start) ----------------------------------
+
+
+def test_data_folder_imports_new_files_in_order_and_only_once(client, db_session, tmp_path, monkeypatch):
+    from app.ipdbms import autoload
+    monkeypatch.setattr(autoload, "SessionLocal", db_session)
+    folder = tmp_path / "data"
+    folder.mkdir()
+    # Names sort the portfolio first: the order must come from the contents.
+    (folder / "a-portfolio.xlsx").write_bytes(wct(Nationalization=[[
+        "2030P00001 DE", "2030E00001 DE", "203000001", "3GPP/RAN2", "Rel-19", "TS38.331", "5.5.1", None,
+        None, None, None, "Made-up", None, "Doe, Jane"]]))
+    (folder / "b-export.xlsx").write_bytes(workbook(row()))
+    (folder / "notes.xlsx").write_bytes(_save(Workbook()))  # not recognised: skipped
+    (folder / "~$b-export.xlsx").write_bytes(b"lock file")
+
+    assert autoload.run(folder) == 0
+    inv = only_invention(client)
+    assert [(m["release"]["code"], m["ts_number"]) for m in inv["release_mappings"]] == [("Rel-19", "38.331")]
+
+    with db_session() as db:
+        imports_before = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.entity_type == "Import"))
+    assert imports_before == 2
+    assert autoload.run(folder) == 0  # same files again: nothing to do
+    with db_session() as db:
+        assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.entity_type == "Import")) == 2

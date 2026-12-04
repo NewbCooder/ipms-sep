@@ -3,26 +3,17 @@
 A printable version with screenshots: [docs/IPMS-SEP_Quick_Start.pdf](docs/IPMS-SEP_Quick_Start.pdf).
 
 This is a **test version**. It runs only on your own PC, with its own database.
-Nothing you do is shared with colleagues. It starts empty: load data with
-**Import** (portfolio page): first the Excel export of the IP DBMS search, then
-the WCT portfolio workbook (tab "Essentiality mapping") to link releases, specs and
-clauses to those IPs.
-Keep that file out of the tool's folder in Git (Excel files are ignored, but don't
-force-add them).
+Nothing you do is shared with colleagues.
 
-No admin rights are needed. Nothing is installed system-wide.
+Everything needed to run it is in the download, including its own Python: nothing to
+install, no admin rights, no internet needed. Windows 10/11, 64-bit.
 
-## 1. Install Python (once)
+The download contains **no data** (the repository is public). The data comes from Excel
+files you get from the tool owner, see step 2.
 
-1. Download Python 3.12 or newer from python.org (Downloads → Windows → "Windows installer (64-bit)").
-2. Run it. On the first screen:
-   - tick **Add python.exe to PATH**
-   - untick **Use admin privileges when installing py.exe** (if shown)
-   - click **Install Now** — it installs for your user only.
+## 1. Get the tool (once)
 
-## 2. Get the tool (once)
-
-**With Git** (recommended, makes updates easy):
+**With Git** (makes updates easy):
 
 ```
 git clone https://github.com/NewbCooder/ipms-sep.git
@@ -32,13 +23,27 @@ git clone https://github.com/NewbCooder/ipms-sep.git
 right-click the ZIP → **Properties** → tick **Unblock** → OK. Then unzip it into a
 folder in your user area (for example `Documents\ipms-sep`), not into Program Files.
 
-You need access to the GitHub repository; ask the tool owner if the page doesn't open.
+## 2. Add the data (once, and for each new export)
+
+Put the Excel files you received into the **`data`** folder of the tool:
+
+- the IP DBMS export (sheet "Property right")
+- the WCT portfolio workbook (essentiality mapping)
+
+File names don't matter. At every start IPMS-SEP imports the files it hasn't imported
+yet (about 10 seconds the first time). Only what is new is added; nothing already in the
+tool is overwritten, and differences are flagged for review. For a newer export: close
+IPMS-SEP, put the file in `data` and start again. (The **Import** page in the app does
+the same for single files.)
+
+Never add these files to Git: they hold confidential data and the repository is public.
+Git ignores everything in `data` except its README.
 
 ## 3. Start it
 
 Double-click **`IPMS-SEP.cmd`** in the tool's folder.
 
-- The first start takes a minute or two (it sets itself up and needs internet access).
+- The first start takes up to a minute (it creates the database and imports the data folder).
 - IPMS-SEP opens in its own window. An **IPMS-SEP** shortcut is added to your Desktop
   and Start menu; use that from then on.
 - A small launcher window stays open (minimised) while you work. Closing the app
@@ -91,10 +96,9 @@ The launcher window explains the problem. Logs are in
 
 | Message | What to do |
 |---|---|
-| Python 3.12 or newer was not found | Install Python (step 1), then start again. |
-| Installing components failed | Check the internet connection; a company proxy may block downloads. Send `install.log` to the tool owner. |
+| "Some files could not be imported" | The file in `data` is not an IP DBMS export or WCT portfolio workbook, or is damaged. Details: `import.log`. |
 | The server did not start | Another program may use port 8000. Close it, or restart the PC, and try again. |
-| Windows blocks `IPMS-SEP.cmd` | If downloaded as ZIP, unblock it (step 2) and unzip again. |
+| Windows blocks `IPMS-SEP.cmd` | If downloaded as ZIP, unblock it (step 1) and unzip again. |
 | Forgot the admin password of your copy | In the tool's `backend` folder run `.venv\Scripts\python -m app.admin set-password <your username>`. |
 | "Too many wrong passwords" | Wait 15 minutes, or ask the admin to reset your password. |
 

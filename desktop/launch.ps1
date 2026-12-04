@@ -15,6 +15,14 @@ $Root     = Split-Path -Parent $PSScriptRoot
 $Backend  = Join-Path $Root 'backend'
 $Venv     = Join-Path $Backend '.venv'
 $VenvPy   = Join-Path $Venv 'Scripts\python.exe'
+# Bundled Python with all components (runtime\python): no install and no internet needed.
+# Without it the launcher falls back to an installed Python and a .venv.
+$Runtime  = Join-Path $Root 'runtime\python'
+$RuntimePy = Join-Path $Runtime 'python.exe'
+$Bundled  = Test-Path $RuntimePy
+$Py       = if ($Bundled) { $RuntimePy } else { $VenvPy }
+# Excel files put here are imported at start, new ones only (backend/app/ipdbms/autoload.py).
+$DataDir  = Join-Path $Root 'data'
 $UiIndex  = Join-Path $Root 'desktop\ui\index.html'
 $Icon     = Join-Path $Root 'desktop\ipms-sep.ico'
 $Database = Join-Path $Backend 'ipms_sep.db'
@@ -59,8 +67,14 @@ function Test-Server {
     }
 }
 
+function Test-OwnExe([string]$Exe, [string[]]$Dirs) {
+    if (-not $Exe) { return $false }
+    foreach ($d in $Dirs) { if ($Exe.ToLowerInvariant().StartsWith($d.ToLowerInvariant())) { return $true } }
+    return $false
+}
+
 function Get-StaleServer {
-    # Process ids of the running server if it is this copy's own (started from its .venv)
+    # Process ids of the running server if it is this copy's own (bundled Python or .venv)
     # and older than the code on disk; otherwise nothing.
     try {
         $health = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 2
@@ -71,12 +85,10 @@ function Get-StaleServer {
         $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction Stop
         # The venv's python.exe starts the real interpreter as a child: check both.
         $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($proc.ParentProcessId)" -ErrorAction SilentlyContinue
-        $venvDir = (Resolve-Path $Venv).Path + '\'
+        $dirs = @($Venv, $Runtime) | Where-Object { Test-Path $_ } | ForEach-Object { (Resolve-Path $_).Path + '\' }
         $ids = @()
-        if ($proc.ExecutablePath -and $proc.ExecutablePath.StartsWith($venvDir, 'OrdinalIgnoreCase')) { $ids += $proc.ProcessId }
-        elseif ($parent -and $parent.ExecutablePath -and $parent.ExecutablePath.StartsWith($venvDir, 'OrdinalIgnoreCase')) {
-            $ids += $proc.ProcessId, $parent.ProcessId
-        }
+        if (Test-OwnExe $proc.ExecutablePath $dirs) { $ids += $proc.ProcessId }
+        elseif ($parent -and (Test-OwnExe $parent.ExecutablePath $dirs)) { $ids += $proc.ProcessId, $parent.ProcessId }
         if (-not $ids) { return $null }
         $started = (Get-Process -Id $procId -ErrorAction Stop).StartTime
         $newest = Get-ChildItem -Path (Join-Path $Backend 'app'), (Join-Path $Backend 'alembic') -Recurse -File -Filter '*.py' |
@@ -184,8 +196,8 @@ if (Test-Server) {
     }
 }
 if (-not (Test-Server)) {
-    # 1. Python environment (first run, or after requirements change)
-    if (-not (Test-Path $VenvPy)) {
+    # 1. Python environment: bundled, or (fallback) a .venv from an installed Python
+    if (-not $Bundled -and -not (Test-Path $VenvPy)) {
         $python = Find-Python
         if (-not $python) {
             Stop-WithProblem ('Python 3.12 or newer was not found. Install it from python.org ' +
@@ -201,7 +213,7 @@ if (-not (Test-Server)) {
     $hash = (Get-FileHash -Path $requirements -Algorithm SHA256).Hash
     $installed = ''
     if (Test-Path $stamp) { $installed = (Get-Content -Path $stamp -Raw).Trim() }
-    if ($installed -ne $hash) {
+    if (-not $Bundled -and $installed -ne $hash) {
         Say 'Installing components...'
         $code = Invoke-Logged $VenvPy @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '-r', $requirements) `
             (Join-Path $Logs 'install.log') -Append
@@ -212,20 +224,31 @@ if (-not (Test-Server)) {
         Set-Content -Path $stamp -Value $hash
     }
 
-    # 2. Database (created empty on first run; updated after a new version).
-    #    Data comes in through "Import from IP DBMS" in the app.
+    # 2. Database (created empty on first run; updated after a new version), then the Excel
+    #    files in the data folder: new ones only (the Import page in the app does the same).
     Push-Location $Backend
     try {
         $dbLog = Join-Path $Logs 'database.log'
-        $code = Invoke-Logged $VenvPy @('-m', 'alembic', 'upgrade', 'head') $dbLog
+        $code = Invoke-Logged $Py @('-m', 'alembic', 'upgrade', 'head') $dbLog
         if ($code -ne 0) { Stop-WithProblem 'Updating the database failed. Details: database.log' }
+
+        if (Get-ChildItem -Path $DataDir -Filter '*.xlsx' -ErrorAction SilentlyContinue) {
+            Say 'Checking the data folder for new Excel files...'
+            $importLog = Join-Path $Logs 'import.log'
+            $env:PYTHONIOENCODING = 'utf-8'
+            $code = Invoke-Logged $Py @('-m', 'app.ipdbms.autoload', $DataDir) $importLog
+            Get-Content -Path $importLog -Encoding UTF8 | ForEach-Object { Say "  $_" }
+            if ($code -ne 0) {
+                Write-Host '  Some files could not be imported (see above). Starting anyway.' -ForegroundColor Yellow
+            }
+        }
     } finally {
         Pop-Location
     }
 
     # 3. Start the server, reachable from this PC only
     Say 'Starting IPMS-SEP...'
-    $server = Start-Process -FilePath $VenvPy `
+    $server = Start-Process -FilePath $Py `
         -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$Port") `
         -WorkingDirectory $Backend -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $Logs 'server.log') `

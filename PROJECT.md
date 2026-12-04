@@ -12,6 +12,8 @@ traceability of Standard Essential Patents tied to 3GPP work.
 - Development uses the real IP DBMS export (decided 2026-12-04; replaces
   the earlier dummy-data-only rule). Real data stays OUT of git: *.xlsx and
   the database are git-ignored, tests build made-up workbooks.
+- The GitHub repository is PUBLIC: never commit real data. Users get the
+  Excel files separately and put them in `data/` (only its README is in git).
 
 ## Architecture
 - Web app with ONE central shared database. Not a per-user local DB.
@@ -227,6 +229,23 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   removed; a new database starts empty and is filled by the import. New
   permissions "ipdbms.import" and "ip_team" (built-in Editor gets them on a
   NEW database; on an existing one the admin ticks them for the roles).
+
+## Self-contained download (desktop test version)
+- `runtime/python/`: Windows embeddable Python 3.12 (64-bit) with the
+  runtime components in `Lib/site-packages`; `python312._pth` adds
+  `..\..\backend`. The launcher uses it when present (no Python install,
+  no internet); otherwise it falls back to an installed Python + `.venv`.
+- When `backend/requirements.txt` changes, rebuild `Lib/site-packages`
+  (from backend/, runtime lines of requirements.txt only, no pytest/httpx):
+  `pip install --target ../runtime/python/Lib/site-packages --platform win_amd64
+  --python-version 3.12 --implementation cp --only-binary=:all: --no-compile
+  -r runtime-requirements.txt -c <pip freeze of .venv>`, delete its `bin/`.
+- `data/`: Excel files imported at each start, new ones only
+  (`python -m app.ipdbms.autoload ../data`; recognised by contents, order
+  IP DBMS export → WCT portfolio → specs & clauses; skip by SHA-256 recorded
+  in the audit log). Output in `%LOCALAPPDATA%\IPMS-SEP\logs\import.log`.
+- The launcher restarts this copy's own server if the code on disk is newer
+  than the running process (health reports its pid).
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.

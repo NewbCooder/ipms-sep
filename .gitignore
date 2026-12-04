@@ -1,6 +1,6 @@
 # Python
 __pycache__/
-*.py[cod]
+*.py[co]
 .venv/
 .pytest_cache/
 
@@ -25,3 +25,7 @@ backend/storage/
 # Excel files (IP DBMS exports hold real data; never commit them)
 *.xlsx
 *.xls
+
+# The data folder holds real Excel files: only its README is in Git.
+data/*
+!data/README.md
