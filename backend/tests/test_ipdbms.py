@@ -461,3 +461,13 @@ def test_data_folder_imports_new_files_in_order_and_only_once(client, db_session
     assert autoload.run(folder) == 0  # same files again: nothing to do
     with db_session() as db:
         assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.entity_type == "Import")) == 2
+
+    # A shared folder with a copy of one file and a new export: only the new one is imported.
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "copy.xlsx").write_bytes((folder / "b-export.xlsx").read_bytes())
+    (shared / "new-export.xlsx").write_bytes(workbook(row(), row(**SECOND)))
+    assert autoload.run(folder, shared) == 0
+    with db_session() as db:
+        assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.entity_type == "Import")) == 3
+    assert len(only_invention(client)["families"][0]["patents"]) == 2

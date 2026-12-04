@@ -23,18 +23,21 @@ git clone https://github.com/NewbCooder/ipms-sep.git
 right-click the ZIP → **Properties** → tick **Unblock** → OK. Then unzip it into a
 folder in your user area (for example `Documents\ipms-sep`), not into Program Files.
 
-## 2. Add the data (once, and for each new export)
+## 2. Add the data (once)
 
-Put the Excel files you received into the **`data`** folder of the tool:
+**Shared folder (recommended):** the tool owner keeps the Excel files in a Teams/SharePoint
+folder. Sync it to your PC once: open it in Teams or SharePoint and click **Sync** (or
+**Add shortcut to My files**), so it appears in Explorer under OneDrive. At the first start
+IPMS-SEP asks for that folder: open it in Explorer, click the address bar, copy the path
+and paste it into the launcher window. To change it later, double-click
+**`Set shared Excel folder.cmd`** in the tool folder.
 
-- the IP DBMS export (sheet "Property right")
-- the WCT portfolio workbook (essentiality mapping)
+**Or a local folder:** put the Excel files you received into the **`data`** folder of the tool.
 
 File names don't matter. At every start IPMS-SEP imports the files it hasn't imported
 yet (about 10 seconds the first time). Only what is new is added; nothing already in the
-tool is overwritten, and differences are flagged for review. For a newer export: close
-IPMS-SEP, put the file in `data` and start again. (The **Import** page in the app does
-the same for single files.)
+tool is overwritten, and differences are flagged for review. (The **Import** page in the
+app does the same for single files.)
 
 Never add these files to Git: they hold confidential data and the repository is public.
 Git ignores everything in `data` except its README.
@@ -81,13 +84,17 @@ admin account from the screens.
 
 Each test copy is separate: a password is reset on the copy where the account lives.
 
-## Updating
+## Updates
 
-With Git: run `git pull` in the tool's folder, then start IPMS-SEP as usual.
-Without Git: download the new ZIP and replace the folder (your test data is in
-`backend\ipms_sep.db`; keep that file if you want to keep it). After an update,
-importing the newest IP DBMS export adds only what is new. If IPMS-SEP was still running
-during the update, starting it again restarts its server with the new version.
+Nothing to do: each time IPMS-SEP starts it checks GitHub, installs the newest version
+if there is one, and imports new Excel files from the shared folder. Your database,
+documents and `data` folder are never touched by an update. Without a connection it simply
+starts the version you have. So when the owner announces an update or a new export:
+close IPMS-SEP and start it again.
+
+(Logs of updates: `update.log`. To switch automatic updates off on a PC, create an empty
+file `desktop
+o-auto-update` in the tool folder.)
 
 ## If something goes wrong
 
@@ -96,6 +103,8 @@ The launcher window explains the problem. Logs are in
 
 | Message | What to do |
 |---|---|
+| "The shared Excel folder is not reachable" | Start OneDrive and sign in, wait until the folder is synced, then start IPMS-SEP again. |
+| "The update failed" | IPMS-SEP starts the previous version. Send `update.log` to the tool owner. |
 | "Some files could not be imported" | The file in `data` is not an IP DBMS export or WCT portfolio workbook, or is damaged. Details: `import.log`. |
 | The server did not start | Another program may use port 8000. Close it, or restart the PC, and try again. |
 | Windows blocks `IPMS-SEP.cmd` | If downloaded as ZIP, unblock it (step 1) and unzip again. |

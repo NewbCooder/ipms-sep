@@ -1,6 +1,9 @@
 """Import the Excel files placed in the tool's data folder. Run by the desktop launcher at start:
 
-    python -m app.ipdbms.autoload ../data
+    python -m app.ipdbms.autoload ../data ["C:/Users/.../Team - Documents/IPMS-SEP"]
+
+The second folder is optional: a shared folder (e.g. Teams/SharePoint synced with OneDrive)
+where the tool owner puts new exports for everyone.
 
 Each file is recognised by its contents (not its name) and imported in this order:
 IP DBMS export ("Property right" sheet), WCT portfolio workbook (essentiality mapping), then
@@ -60,21 +63,31 @@ def already_imported(db, digest: str) -> bool:
         AuditLog.entity_type == "Import", AuditLog.new_value.contains(digest)).limit(1)) is not None
 
 
-def run(folder: Path) -> int:
-    files = sorted(p for p in folder.glob("*.xlsx") if not p.name.startswith("~$")) if folder.is_dir() else []
+def run(*folders: Path) -> int:
+    files = [p for folder in folders if folder.is_dir()
+             for p in sorted(folder.glob("*.xlsx")) if not p.name.startswith("~$")]
     todo = []
+    seen: set[str] = set()
+    failures = 0
     for path in files:
-        content = path.read_bytes()
+        try:
+            content = path.read_bytes()
+        except OSError as exc:  # e.g. a OneDrive file that can't be downloaded right now
+            print(f"Skipped {path.name}: could not be read ({exc.strerror or exc}).")
+            failures += 1
+            continue
+        digest = hashlib.sha256(content).hexdigest()
+        if digest in seen:
+            continue  # the same file in both folders
+        seen.add(digest)
         kind = kind_of(content)
         if kind is None:
             print(f"Skipped {path.name}: not an IP DBMS export, WCT portfolio workbook or specs & clauses sheet.")
             continue
-        todo.append((ORDER[kind], path.name, kind, content))
-    failures = 0
+        todo.append((ORDER[kind], path.name, kind, content, digest))
     with SessionLocal() as db:
         sync_releases(db)
-        for _, name, kind, content in sorted(todo):
-            digest = hashlib.sha256(content).hexdigest()
+        for _, name, kind, content, digest in sorted(todo, key=lambda t: (t[0], t[1])):
             if already_imported(db, digest):
                 continue
             print(f"Importing {name} ({LABELS[kind]})...", flush=True)
@@ -101,4 +114,4 @@ def run(folder: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run(Path(sys.argv[1] if len(sys.argv) > 1 else "../data")))
+    sys.exit(run(*(Path(a) for a in sys.argv[1:] or ["../data"])))

@@ -29,3 +29,7 @@ backend/storage/
 # The data folder holds real Excel files: only its README is in Git.
 data/*
 !data/README.md
+
+# Local state of this copy (not shared)
+.installed-version
+desktop/no-auto-update

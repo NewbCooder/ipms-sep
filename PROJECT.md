@@ -246,6 +246,16 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   in the audit log). Output in `%LOCALAPPDATA%\IPMS-SEP\logs\import.log`.
 - The launcher restarts this copy's own server if the code on disk is newer
   than the running process (health reports its pid).
+- Distribution, one way from the owner's PC: push to `master` → every copy
+  updates itself at its next start (launcher `Update-Tool`: GitHub API for the
+  newest commit; `git pull --ff-only` in clones on master, otherwise download
+  the commit's ZIP and robocopy it over, mirroring backend/app, backend/alembic,
+  desktop/ui and runtime; never the database, storage or data). Excel exports:
+  the owner drops them in the team's Teams/SharePoint folder; each user's
+  OneDrive-synced path is asked once and kept in
+  `%LOCALAPPDATA%\IPMS-SEP\shared-folder.txt`; imported at start like `data/`.
+- Each copy still has its own database: users' own edits are not shared. A
+  central server is the step for that (see Architecture).
 
 ## How to work in this repo
 - Plan before building each module; show the plan, wait for review.

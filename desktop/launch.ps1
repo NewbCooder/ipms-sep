@@ -7,7 +7,11 @@
 # Started by double-clicking IPMS-SEP.cmd in the repository folder.
 # Written for Windows PowerShell 5.1 and works in Constrained Language mode.
 
-param([switch]$NoWindow)  # -NoWindow: set up and start the server, then stop (used for checks)
+param(
+    [switch]$NoWindow,         # set up and start the server, then stop (used for checks)
+    [switch]$SetSharedFolder,  # only ask for the shared Excel folder again, then stop
+    [switch]$NoUpdate          # don't check GitHub for a new version this time
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -23,11 +27,18 @@ $Bundled  = Test-Path $RuntimePy
 $Py       = if ($Bundled) { $RuntimePy } else { $VenvPy }
 # Excel files put here are imported at start, new ones only (backend/app/ipdbms/autoload.py).
 $DataDir  = Join-Path $Root 'data'
+# Updates: the newest version on GitHub is installed at start (see Update-Tool).
+$Repo     = 'NewbCooder/ipms-sep'
+$Branch   = 'master'
+$VersionStamp = Join-Path $Root '.installed-version'   # for copies without Git (ZIP download)
+$NoUpdateFile = Join-Path $Root 'desktop\no-auto-update'  # create this file to switch updates off
 $UiIndex  = Join-Path $Root 'desktop\ui\index.html'
 $Icon     = Join-Path $Root 'desktop\ipms-sep.ico'
 $Database = Join-Path $Backend 'ipms_sep.db'
 $AppData  = Join-Path $env:LOCALAPPDATA 'IPMS-SEP'
 $Logs     = Join-Path $AppData 'logs'
+# This user's shared Excel folder (e.g. a Teams folder synced with OneDrive), or 'none'.
+$SharedSetting = Join-Path $AppData 'shared-folder.txt'
 $WindowProfile  = Join-Path $AppData 'window'
 $Port     = 8000
 $Url      = "http://127.0.0.1:$Port"
@@ -73,9 +84,9 @@ function Test-OwnExe([string]$Exe, [string[]]$Dirs) {
     return $false
 }
 
-function Get-StaleServer {
+function Get-StaleServer([switch]$Any) {
     # Process ids of the running server if it is this copy's own (bundled Python or .venv)
-    # and older than the code on disk; otherwise nothing.
+    # and older than the code on disk (with -Any: whatever its age); otherwise nothing.
     try {
         $health = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 2
         $procId = if ($health.pid) { [int]$health.pid } else {
@@ -90,11 +101,131 @@ function Get-StaleServer {
         if (Test-OwnExe $proc.ExecutablePath $dirs) { $ids += $proc.ProcessId }
         elseif ($parent -and (Test-OwnExe $parent.ExecutablePath $dirs)) { $ids += $proc.ProcessId, $parent.ProcessId }
         if (-not $ids) { return $null }
+        if ($Any) { return $ids }
         $started = (Get-Process -Id $procId -ErrorAction Stop).StartTime
         $newest = Get-ChildItem -Path (Join-Path $Backend 'app'), (Join-Path $Backend 'alembic') -Recurse -File -Filter '*.py' |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($newest -and $newest.LastWriteTime -gt $started) { return $ids }
     } catch { }
+    return $null
+}
+
+function Update-Tool {
+    # Installs the newest version from GitHub (public repository, no sign-in needed).
+    # Never touches this copy's database, documents or data folder. Without a connection
+    # this version simply starts.
+    if ($NoUpdate -or (Test-Path $NoUpdateFile)) { return }
+    try {
+        $latest = (Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/commits/$Branch" -TimeoutSec 8 `
+            -Headers @{ 'User-Agent' = 'IPMS-SEP-launcher'; 'Accept' = 'application/vnd.github+json' }).sha
+    } catch {
+        Say 'Could not check for updates (no connection to GitHub). Starting this version.'
+        return
+    }
+    if (-not $latest) { return }
+
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    $useGit = $git -and (Test-Path (Join-Path $Root '.git'))
+    if ($useGit) {
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $head = (& git -C $Root rev-parse HEAD 2>$null)
+            if ($head -eq $latest) { return }
+            & git -C $Root merge-base --is-ancestor $latest HEAD 2>$null
+            if ($LASTEXITCODE -eq 0) { return }   # already has it (e.g. the developer's own copy)
+            $onBranch = (& git -C $Root rev-parse --abbrev-ref HEAD 2>$null)
+        } finally { $ErrorActionPreference = $previous }
+        if ($onBranch -ne $Branch) {
+            Say "A new version is available, but this copy is on branch '$onBranch': not updated."
+            return
+        }
+    } else {
+        $current = ''
+        if (Test-Path $VersionStamp) { $current = (Get-Content -Path $VersionStamp -Raw).Trim() }
+        if ($current -eq $latest) { return }
+    }
+
+    Say 'A new version is available: updating...'
+    $own = Get-StaleServer -Any
+    if ($own) {
+        Stop-Process -Id $own -Force -ErrorAction SilentlyContinue
+        for ($i = 0; $i -lt 20 -and (Test-Server); $i++) { Start-Sleep -Milliseconds 250 }
+    }
+    $updateLog = Join-Path $Logs 'update.log'
+
+    if ($useGit) {
+        $code = Invoke-Logged 'git' @('-C', $Root, 'pull', '--ff-only') $updateLog
+        if ($code -ne 0) {
+            Write-Host '  The update failed (files changed on this PC?). Details: update.log. Starting this version.' -ForegroundColor Yellow
+        } else {
+            Say 'Updated.'
+        }
+        return
+    }
+
+    # Copy without Git (ZIP download): fetch the new version and copy it over this one.
+    $work = Join-Path $env:TEMP 'ipms-sep-update'
+    try {
+        if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        $zip = Join-Path $work 'update.zip'
+        Invoke-WebRequest -Uri "https://github.com/$Repo/archive/$latest.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 300
+        Expand-Archive -Path $zip -DestinationPath (Join-Path $work 'new') -Force
+        $src = (Get-ChildItem -Path (Join-Path $work 'new') -Directory | Select-Object -First 1).FullName
+        # Everything, without deleting anything extra (the database, documents and data stay).
+        # IPMS-SEP.cmd is left alone: it is running right now.
+        $code = Invoke-Logged 'robocopy.exe' @($src, $Root, '/E', '/XF', 'IPMS-SEP.cmd', '/R:2', '/W:2', '/NP', '/NJH') $updateLog
+        if ($code -ge 8) { throw 'copy failed' }
+        # Program folders are mirrored, so files removed in the new version disappear too.
+        foreach ($dir in @('backend\app', 'backend\alembic', 'desktop\ui', 'runtime')) {
+            $code = Invoke-Logged 'robocopy.exe' @((Join-Path $src $dir), (Join-Path $Root $dir), '/MIR', '/R:2', '/W:2', '/NP', '/NJH') $updateLog -Append
+            if ($code -ge 8) { throw "copy of $dir failed" }
+        }
+        Set-Content -Path $VersionStamp -Value $latest
+        Say 'Updated.'
+    } catch {
+        Write-Host "  The update failed ($_). Details: update.log. Starting this version." -ForegroundColor Yellow
+    } finally {
+        Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-SharedFolder([switch]$Ask) {
+    # The shared folder with the Excel files, asked once per user and remembered.
+    $saved = $null
+    if (Test-Path $SharedSetting) { $saved = (Get-Content -Path $SharedSetting -Raw).Trim() }
+    if ($saved -and -not $Ask) {
+        if ($saved -eq 'none') { return $null }
+        if (-not (Test-Path $saved)) {
+            Write-Host "  The shared Excel folder is not reachable right now: $saved" -ForegroundColor Yellow
+            Write-Host '  (Is OneDrive running and signed in?) Starting without it.' -ForegroundColor Yellow
+            return $null
+        }
+        return $saved
+    }
+    if ($NoWindow) { return $null }
+    Write-Host ''
+    Write-Host '  Shared folder for the Excel files' -ForegroundColor White
+    Write-Host '  If your team keeps the IP DBMS export in a Teams/SharePoint folder synced with OneDrive,'
+    Write-Host '  open that folder in Explorer, click the address bar, copy the path and paste it here.'
+    Write-Host '  New Excel files there are then imported each time IPMS-SEP starts.'
+    for ($try = 0; $try -lt 3; $try++) {
+        $answer = (Read-Host '  Path (or just Enter to skip)').Trim().Trim('"')
+        if (-not $answer) {
+            Set-Content -Path $SharedSetting -Value 'none'
+            Say 'Skipped. To set it later, double-click "Set shared Excel folder.cmd" in the tool folder.'
+            return $null
+        }
+        if (Test-Path -Path $answer -PathType Container) {
+            $full = (Resolve-Path $answer).Path
+            Set-Content -Path $SharedSetting -Value $full
+            Say "Saved: $full"
+            return $full
+        }
+        Write-Host '  That folder was not found. Please check the path and try again.' -ForegroundColor Yellow
+    }
+    Say 'No folder saved. You will be asked again at the next start.'
     return $null
 }
 
@@ -180,6 +311,16 @@ if (-not (Test-Path $UiIndex)) {
     Stop-WithProblem 'The app screens are missing (desktop\ui). Get the latest version of the repository.'
 }
 
+# --- Shared folder and updates ---------------------------------------------------
+
+if ($SetSharedFolder) {
+    Get-SharedFolder -Ask | Out-Null
+    Read-Host '  Press Enter to close'
+    exit 0
+}
+$Shared = Get-SharedFolder
+Update-Tool
+
 # --- Server -------------------------------------------------------------------
 
 $server = $null
@@ -232,11 +373,12 @@ if (-not (Test-Server)) {
         $code = Invoke-Logged $Py @('-m', 'alembic', 'upgrade', 'head') $dbLog
         if ($code -ne 0) { Stop-WithProblem 'Updating the database failed. Details: database.log' }
 
-        if (Get-ChildItem -Path $DataDir -Filter '*.xlsx' -ErrorAction SilentlyContinue) {
-            Say 'Checking the data folder for new Excel files...'
+        $folders = @($DataDir) + @($Shared | Where-Object { $_ })
+        if ($folders | Where-Object { Get-ChildItem -Path $_ -Filter '*.xlsx' -ErrorAction SilentlyContinue }) {
+            Say 'Checking for new Excel files...'
             $importLog = Join-Path $Logs 'import.log'
             $env:PYTHONIOENCODING = 'utf-8'
-            $code = Invoke-Logged $Py @('-m', 'app.ipdbms.autoload', $DataDir) $importLog
+            $code = Invoke-Logged $Py (@('-m', 'app.ipdbms.autoload') + $folders) $importLog
             Get-Content -Path $importLog -Encoding UTF8 | ForEach-Object { Say "  $_" }
             if ($code -ne 0) {
                 Write-Host '  Some files could not be imported (see above). Starting anyway.' -ForegroundColor Yellow
