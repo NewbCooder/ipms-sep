@@ -2,8 +2,8 @@
 
 A printable version with screenshots: [docs/IPMS-SEP_Quick_Start.pdf](docs/IPMS-SEP_Quick_Start.pdf).
 
-This is a **test version**. It runs only on your own PC, with its own database.
-Nothing you do is shared with colleagues.
+IPMS-SEP runs on your own PC, with its own database. Your changes reach your colleagues
+through the team's shared folder (see "Working together").
 
 Everything needed to run it is in the download, including its own Python: nothing to
 install, no admin rights, no internet needed. Windows 10/11, 64-bit.
@@ -76,7 +76,7 @@ everywhere and lifts a "too many wrong passwords" pause. The audit log records
 the tool's `backend` folder and run (it asks for the new password twice):
 
 ```
-.venv\Scripts\python -m app.admin set-password <admin username>
+..\runtime\python\python.exe -m app.admin set-password <admin username>
 ```
 
 This only works with access to that PC, which is the point: nobody can take over the
@@ -123,7 +123,7 @@ The launcher window explains the problem. Logs are in
 | "Some files could not be imported" | The file in `data` is not an IP DBMS export or WCT portfolio workbook, or is damaged. Details: `import.log`. |
 | The server did not start | Another program may use port 8000. Close it, or restart the PC, and try again. |
 | Windows blocks `IPMS-SEP.cmd` | If downloaded as ZIP, unblock it (step 1) and unzip again. |
-| Forgot the admin password of your copy | In the tool's `backend` folder run `.venv\Scripts\python -m app.admin set-password <your username>`. |
+| Forgot the admin password of your copy | In the tool's `backend` folder run `..\runtime\python\python.exe -m app.admin set-password <your username>`. |
 | "Too many wrong passwords" | Wait 15 minutes, or ask the admin to reset your password. |
 
 To start completely fresh, delete `backend\ipms_sep.db` (your test data) and start again.

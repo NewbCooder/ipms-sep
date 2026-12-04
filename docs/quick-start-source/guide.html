@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IPMS-SEP Quick Start Guide</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 14mm 14mm; }
+  :root { --brand: #fc4a1a; --purple: #6b2fa0; --ink: #1f2328; --muted: #6a6f76; --line: #e4e6ea; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.38; margin: 0; }
+  .hero { background: linear-gradient(90deg, var(--brand), var(--purple)); color: #fff; border-radius: 8px; padding: 14px 20px; display: flex; gap: 18px; align-items: center; }
+  .logo { width: 64px; height: 64px; border-radius: 12px; background: linear-gradient(135deg, #fff3 , #fff1); border: 1px solid #fff5; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 19pt; }
+  .hero h1 { margin: 0; font-size: 24pt; line-height: 1.12; }
+  .hero p { margin: 4px 0 0; font-size: 11pt; opacity: .92; }
+  .note { margin: 12px 0 4px; padding: 9px 13px; border: 1px solid #f3c98b; background: #fff7ea; border-radius: 6px; color: #7a4a05; }
+  h2 { font-size: 14.5pt; margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 2.5px solid var(--brand); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 4px 0; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { font-family: Consolas, monospace; font-size: 9.2pt; background: #f2f3f5; padding: 1px 4px; border-radius: 3px; }
+  .steps { margin: 6px 0; }
+  .step { display: flex; gap: 12px; margin: 6px 0; break-inside: avoid; }
+  .num { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .step b.t { display: block; }
+  .two { display: flex; gap: 22px; }
+  .two > div { flex: 1; }
+  .shot { border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: #fafafa; }
+  .shot img { width: 100%; display: block; }
+  .cap { color: var(--muted); font-size: 9pt; margin-top: 5px; }
+  .cards { break-inside: avoid; display: flex; gap: 9px; margin: 6px 0; }
+  .card { flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 8px 9px; font-size: 9.2pt; }
+  .card .h { font-weight: 700; font-size: 10pt; margin-bottom: 3px; }
+  .card .n { display: inline-block; background: #ffe6dc; color: var(--brand); border-radius: 3px; padding: 0 5px; font-weight: 700; margin-right: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 9.6pt; break-inside: avoid; }
+  th { text-align: left; background: #f3f4f6; color: #444; font-weight: 600; }
+  th, td { padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.c, th.c { text-align: center; width: 58px; }
+  .y { color: #2a9d4b; } .no { color: #bbb; }
+  .foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 8.8pt; }
+  .pb { break-before: page; }
+  .keep { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="logo">SEP</div>
+  <div>
+    <h1>IPMS-SEP<br>Quick Start Guide</h1>
+    <p>IP traceability for Standard Essential Patents · Wireless Communication Technologies</p>
+  </div>
+</div>
+
+<div class="note"><b>Internal use.</b> IPMS-SEP runs on your own PC. Its data comes from the Excel files in the team's
+Teams/SharePoint folder, and your changes reach your colleagues through that same folder. The download itself contains
+<b>no data</b>: never put Excel files or the database on GitHub (the repository is public).</div>
+
+<h2>1. Get it and start it (nothing to install, no admin rights)</h2>
+<div class="steps">
+  <div class="step"><div class="num">1</div><div>
+    <b class="t">Download the tool (once)</b>
+    GitHub → <a href="https://github.com/NewbCooder/ipms-sep">github.com/NewbCooder/ipms-sep</a> → <b>Code</b> → <b>Download ZIP</b>.
+    Right-click the ZIP → Properties → tick <b>Unblock</b>, then unzip into a folder in your user area
+    (e.g. <code>Documents\ipms-sep</code>), not Program Files and not inside a OneDrive folder.
+    With Git instead: <code>git clone https://github.com/NewbCooder/ipms-sep.git</code><br>
+    Everything needed is in the download, including its own Python. Windows 10/11, 64-bit.
+  </div></div>
+  <div class="step"><div class="num">2</div><div>
+    <b class="t">Sync the team folder to your PC (once)</b>
+    Open the team's IPMS-SEP folder in Teams or SharePoint and click <b>Sync</b> (or <b>Add shortcut to My files</b>).
+    It then appears in Explorer under OneDrive. Open it there, click the address bar and copy the path.
+  </div></div>
+  <div class="step"><div class="num">3</div><div>
+    <b class="t">Double-click <code>IPMS-SEP.cmd</code></b>
+    The first time, the launcher asks for the shared folder: paste the path you copied and press Enter.
+    It then creates your database and imports the Excel files (about a minute). IPMS-SEP opens in its own window, and an
+    <b>IPMS-SEP</b> shortcut appears on your Desktop and in the Start menu. Use that from then on.
+  </div></div>
+  <div class="step"><div class="num">4</div><div>
+    <b class="t">Keep the small launcher window open</b>
+    It runs minimised while you work. Closing the IPMS-SEP window stops everything.
+  </div></div>
+</div>
+<p>To change the shared folder later, double-click <code>Set shared Excel folder.cmd</code> in the tool folder,
+then close IPMS-SEP and start it again.</p>
+
+<h2>2. First sign-in</h2>
+<div class="two">
+  <div>
+    <h3>On a new copy: create the admin account</h3>
+    <p>The first time, a <b>Create the admin account</b> screen appears (only on that PC, only once). The account you
+    create becomes the admin of your copy: the only one who can open the admin page.</p>
+    <p>Password: at least <b>12 characters</b>.</p>
+    <h3>Signing in later</h3>
+    <ul>
+      <li>Sign in with your username and password.</li>
+      <li>If the admin set your password, you are asked to <b>choose your own</b> first.</li>
+      <li>5 wrong passwords pause the account for 15 minutes.</li>
+      <li>After 12 hours without activity you are signed out.</li>
+      <li>Top right: <b>Change password</b> and <b>Sign out</b>.</li>
+    </ul>
+    <p>Accounts belong to each PC. Use the same username on every PC: that is how colleagues see your name in the history.</p>
+  </div>
+  <div>
+    <div class="shot"><img src="admin.png" alt="Create the admin account screen"></div>
+    <div class="cap">The one-time “Create the admin account” screen.</div>
+  </div>
+</div>
+
+<h2>3. Everyday use</h2>
+<h3>Portfolio (start page)</h3>
+<ul>
+  <li><b>Filter</b> by decision status, 3GPP release, candidate SEP and ETSI declared; <b>search</b> by title or reference
+    number; tick <b>Only items assigned to me</b>. Click a column heading to sort. 25 IPs per page.</li>
+  <li><b>My action items</b> at the top lists the open actions for you (as IP team member or inventor).</li>
+  <li>Filters are kept in the page address, so you can bookmark or share a filtered view.</li>
+  <li>Badges next to the reference number: <b>Pending</b> (no number issued yet), <b>Verified</b> (matches corporate IPMS),
+    <b>⚠ 2 mismatches</b> (differences to review, see section 4).</li>
+  <li><b>+ New invention</b> starts the wizard; <b>Export to Excel</b> exports exactly what the filters show.</li>
+</ul>
+
+<h3>The 4-step wizard (each change is saved as you go)</h3>
+<div class="cards">
+  <div class="card"><div class="h"><span class="n">1</span>Idea</div>Title and reference number (blank while pending),
+    description, decision status, owner, assignee, inventors. <b>Related to an existing disclosure?</b> Patent families
+    and filings, documents, corporate IPMS check.</div>
+  <div class="card"><div class="h"><span class="n">2</span>Contributions</div>Type the <b>TDoc number</b> of each 3GPP
+    contribution that came from the disclosure and press <b>Add TDoc</b>. Details are optional. Link the change
+    requests (CRs) that came from each TDoc.</div>
+  <div class="card"><div class="h"><span class="n">3</span>Standardization &amp; SEP</div>Per 3GPP release: SSO/SDO group,
+    study / work item, spec (TS, version, clause, Full/Partial), <b>claim chart</b> (upload it here), CR and whether it
+    is a <b>candidate SEP</b>.</div>
+  <div class="card"><div class="h"><span class="n">4</span>ETSI reporting</div>ETSI declarations: number, date, FRAND,
+    scope, specs, documents. <b>Unlocks once a release is candidate SEP = Yes.</b></div>
+</div>
+
+<h3>Detail page</h3>
+<p>Click an IP to see everything about it: families and filings, contributions, assessment, declarations, documents,
+notes and its full <b>history</b> (who changed what, when). Buttons, depending on your role: <b>Edit</b>,
+<b>Export</b> (this record only), <b>Delete</b>.</p>
+
+<h3>Notes and action items</h3>
+<p>Notes belong to the whole invention or to one filing. A note can be an <b>action</b> for the IP team or the inventor,
+with a due date; <b>Mark done</b> closes it, <b>Reopen</b> brings it back. Notes from the IP DBMS export are imported too.</p>
+
+<h3>Documents</h3>
+<p>Drag files onto <b>Documents</b> or click <b>Choose files</b>, and pick a type (Disclosure, Claim chart, Declaration,
+Other). PDF, Office files, images, text or ZIP, up to 25 MB. Documents are shared with your colleagues like any other
+change. Excel exports list file names; files are never embedded.</p>
+
+<h3>Excel export</h3>
+<p>One sheet per part of the record (inventions, families, standardization, release assessments, ETSI declarations,
+contributions, notes), with a summary. Column A on every data sheet is the reference number. Every export is recorded
+in the audit log.</p>
+
+<h2>4. Working together</h2>
+<div class="keep">
+<p>What you change (notes, action items, mappings, TDocs, documents, …) reaches your colleagues' copies within
+<b>1–2 minutes</b>, through the shared folder (OneDrive needs a moment to sync). The header shows the state:</p>
+<table>
+  <tr><th style="width:32%">Header shows</th><th>Meaning</th></tr>
+  <tr><td><b>Shared · 1 min ago</b></td><td>Your changes are being shared. Click it to share at once.</td></tr>
+  <tr><td><b>Not shared</b></td><td>This PC has no shared folder. Your changes are kept and sent once you set one (section 1).</td></tr>
+  <tr><td><b>Sharing problem</b></td><td>The folder can't be reached. Hover over it for the reason; usually OneDrive is not running.</td></tr>
+</table>
+<ul>
+  <li><b>Two people changed the same field differently?</b> Nothing is overwritten. Both PCs show the difference on the
+    IP's page, marked <b>Another PC</b>. Choose <b>Use the other PC's value</b> or <b>Keep this tool's value</b>;
+    your choice reaches everyone.</li>
+  <li>Differences with a newer <b>IP DBMS export</b> are shown the same way: <b>Use IP DBMS value</b> or <b>Keep this tool's value</b>.</li>
+  <li>Leave the <b>IPMS-SEP sync</b> folder inside the shared folder alone: it is how the PCs exchange changes.</li>
+</ul>
+</div>
+
+<h2>5. New data and updates: automatic</h2>
+<ul>
+  <li><b>New Excel exports:</b> the tool owner puts them in the shared folder (IP DBMS export, WCT portfolio workbook,
+    specs &amp; clauses). Every PC imports new files at its next start; only what is new is added, nothing is overwritten,
+    differences are flagged. The <b>Import</b> page does the same for one file, and puts it in the shared folder for the others.</li>
+  <li><b>Tool updates:</b> each time IPMS-SEP starts it checks GitHub and installs the newest version. Your database,
+    documents and settings are never touched. When the owner announces an update or a new export: close IPMS-SEP
+    and start it again.</li>
+</ul>
+
+<h2>6. Roles and the admin page</h2>
+<table>
+  <tr><th>What you can do</th><th class="c">Viewer</th><th class="c">Editor</th><th class="c">Admin</th></tr>
+  <tr><td>View everything, export to Excel</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td></tr>
+  <tr><td>Create and edit inventions, notes and action items; manage documents; import Excel; review differences</td><td class="c no">—</td><td class="c y">✓</td><td class="c y">✓</td></tr>
+  <tr><td>Delete inventions</td><td class="c no">—</td><td class="c no">—</td><td class="c y">✓</td></tr>
+  <tr><td>Admin page: people, roles &amp; permissions, audit log</td><td class="c no">—</td><td class="c no">—</td><td class="c y">✓</td></tr>
+</table>
+<p>These are the starting defaults. The admin opens <b>Admin</b> (top right) to:</p>
+<ul>
+  <li><b>Users</b>: add people with a first password, change roles, reset passwords, deactivate accounts.</li>
+  <li><b>Roles &amp; permissions</b>: tick what each role may change (applies at once); add new roles.</li>
+  <li><b>Audit log</b>: every change and export, filtered by person, record type, action and date.</li>
+</ul>
+<p>Steps your role can't change are shown as <b>view only</b>. Admin rights can't be given from the screens.</p>
+
+<h2>7. If something goes wrong</h2>
+<table>
+  <tr><th style="width:36%">You see</th><th>Do this</th></tr>
+  <tr><td>“The shared Excel folder is not reachable”</td><td>Start OneDrive and sign in, wait until the folder is synced, then start IPMS-SEP again.</td></tr>
+  <tr><td>“The update failed”</td><td>IPMS-SEP starts the previous version. Send <code>update.log</code> to the tool owner.</td></tr>
+  <tr><td>“Some files could not be imported”</td><td>The file is not one of the known Excel exports, or is damaged. Details: <code>import.log</code>.</td></tr>
+  <tr><td>The server did not start</td><td>Another program may use port 8000. Close it or restart the PC, then try again.</td></tr>
+  <tr><td>Windows blocks IPMS-SEP.cmd</td><td>If you used the ZIP, unblock it before unzipping (section 1, step 1).</td></tr>
+  <tr><td>Too many wrong passwords</td><td>Wait 15 minutes, or ask the admin to reset your password.</td></tr>
+  <tr><td>A user forgot their password</td><td>Admin → <b>Users</b> → <b>Reset password</b> in their row → type a temporary password (12+ characters) → <b>Save</b>. Tell them privately; they choose their own at next sign-in.</td></tr>
+  <tr><td>The admin forgot their password</td><td>In the tool's <code>backend</code> folder run:<br><code>..\runtime\python\python.exe -m app.admin set-password &lt;username&gt;</code></td></tr>
+  <tr><td>“You don't have permission to …”</td><td>Your role doesn't allow that change. Ask the admin.</td></tr>
+</table>
+<p>Logs: paste <code>%LOCALAPPDATA%\IPMS-SEP\logs</code> into the Explorer address bar.</p>
+
+<div class="foot">IPMS-SEP · Quick Start Guide · December 2026 · Internal use</div>
+</body>
+</html>
