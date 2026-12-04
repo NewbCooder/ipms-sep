@@ -69,10 +69,10 @@ export function PortfolioPage() {
   const linkState = { from: location.search };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-neutral-500" aria-live="polite">
             {list.data && total !== undefined
               ? filterCount
@@ -91,12 +91,12 @@ export function PortfolioPage() {
               Clear filters ({filterCount})
             </button>
           )}
-          {can("ipdbms.import") && (
+          {(can("ipdbms.import") || can("standardization.edit")) && (
             <Link
               to="/import"
               className="rounded-md border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-neutral-50"
             >
-              Import from IP DBMS
+              Import
             </Link>
           )}
           {can("export") && <ExportButton path="/api/export.xlsx" params={apiQuery} />}

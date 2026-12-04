@@ -162,3 +162,23 @@ describe("Detail page additions", () => {
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/inventions/1/edit/1");
   });
 });
+
+describe("Step 3: claim chart upload", () => {
+  it("uploads a claim chart and attaches it to the release mapping", async () => {
+    const { writes } = mockBackend({
+      "POST /api/inventions/1/attachments": { ...detail.attachments[0], id: 91, filename: "chart.xlsx" },
+      "PATCH /api/release-mappings/60": detail.release_mappings[0],
+    });
+    renderApp("/inventions/1/edit/3");
+    const input = await screen.findByLabelText(/Replace claim chart… \(IRN-DUMMY-0001\)/);
+    await userEvent.upload(input, new File(["x"], "chart.xlsx"));
+    await waitFor(() =>
+      expect(writes.map((w) => `${w.method} ${w.path}`)).toEqual([
+        "POST /api/inventions/1/attachments",
+        "PATCH /api/release-mappings/60",
+      ]),
+    );
+    expect((writes[0].body as FormData).get("kind")).toBe("claim_chart");
+    expect(writes[1].body).toEqual({ claim_chart_attachment_id: 91 });
+  });
+});

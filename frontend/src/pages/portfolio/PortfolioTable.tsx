@@ -31,7 +31,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, linkState }: Props) {
   return (
     <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-sm">
-      <table className="min-w-full text-sm">
+      <table className="min-w-full text-[13px] leading-snug">
         <thead className="bg-neutral-50">
           <tr className="border-b border-neutral-200 text-left">
             {COLUMNS.map((col) => {
@@ -41,7 +41,7 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
                   key={col.key}
                   scope="col"
                   aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
-                  className="px-3 py-2.5"
+                  className="px-2 py-1.5"
                 >
                   <button
                     type="button"
@@ -63,18 +63,18 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
         <tbody className="divide-y divide-neutral-100">
           {rows.map((r) => (
             <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer hover:bg-neutral-50">
-              <td className="px-3 py-2.5 align-top">
-                <div className="whitespace-nowrap font-mono text-xs font-medium text-ink">{r.irn_display}</div>
+              <td className="px-2 py-1.5 align-top">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="whitespace-nowrap font-mono text-xs font-medium text-ink">{r.irn_display}</span>
+                  <IrnBadges inv={r} />
+                </div>
                 {r.additional_reference && (
-                  <div className="mt-0.5 whitespace-nowrap font-mono text-xs text-neutral-500" title="Additional reference">
+                  <div className="whitespace-nowrap font-mono text-xs text-neutral-500" title="Additional reference">
                     {r.additional_reference}
                   </div>
                 )}
-                <div className="mt-1">
-                  <IrnBadges inv={r} />
-                </div>
               </td>
-              <td className="max-w-md px-3 py-2.5 align-top">
+              <td className="max-w-md px-2 py-1.5 align-top">
                 <Link
                   to={`/inventions/${r.id}`}
                   state={linkState}
@@ -83,12 +83,12 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
                 >
                   {r.title}
                 </Link>
-                {r.lead_inventor && <div className="mt-0.5 text-xs text-neutral-500">{r.lead_inventor}</div>}
+                {r.lead_inventor && <div className="text-xs text-neutral-500">{r.lead_inventor}</div>}
               </td>
-              <td className="whitespace-nowrap px-3 py-2.5 align-top">
+              <td className="whitespace-nowrap px-2 py-1.5 align-top">
                 <Badge>{DECISION_STATUS_LABELS[r.decision_status]}</Badge>
               </td>
-              <td className="px-3 py-2.5 align-top">
+              <td className="px-2 py-1.5 align-top">
                 <div className="flex flex-wrap gap-1">
                   {r.open_ip_team_actions > 0 && (
                     <Badge tone="brand" title="Open action items for the IP team">IP team {r.open_ip_team_actions}</Badge>
@@ -101,7 +101,7 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
                   {!r.open_ip_team_actions && !r.open_inventor_actions && <span className="text-neutral-400">—</span>}
                 </div>
               </td>
-              <td className="px-3 py-2.5 align-top">
+              <td className="px-2 py-1.5 align-top">
                 <div className="flex flex-wrap gap-1">
                   {r.release_codes.length
                     ? r.release_codes.map((code) => (
@@ -112,15 +112,15 @@ export function PortfolioTable({ rows, sort, dir, onSort, onOpen, userName, link
                     : <span className="text-neutral-400">—</span>}
                 </div>
               </td>
-              <td className="px-3 py-2.5 align-top">
+              <td className="px-2 py-1.5 align-top">
                 {r.has_candidate_sep ? <Badge tone="brand">Yes</Badge> : <span className="text-neutral-400">—</span>}
               </td>
-              <td className="px-3 py-2.5 align-top">
+              <td className="px-2 py-1.5 align-top">
                 {r.is_declared ? <Badge tone="success">Declared</Badge> : <span className="text-neutral-400">—</span>}
               </td>
-              <td className="whitespace-nowrap px-3 py-2.5 align-top">{userName(r.owner_id)}</td>
-              <td className="whitespace-nowrap px-3 py-2.5 align-top">{userName(r.assignee_id)}</td>
-              <td className="whitespace-nowrap px-3 py-2.5 align-top text-neutral-500">{formatDate(r.updated_at)}</td>
+              <td className="whitespace-nowrap px-2 py-1.5 align-top">{userName(r.owner_id)}</td>
+              <td className="whitespace-nowrap px-2 py-1.5 align-top">{userName(r.assignee_id)}</td>
+              <td className="whitespace-nowrap px-2 py-1.5 align-top text-neutral-500">{formatDate(r.updated_at)}</td>
             </tr>
           ))}
         </tbody>

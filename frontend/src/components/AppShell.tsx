@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       {/* The gradient belongs to the header only. */}
       <header className="bg-gradient-to-r from-brand to-brand-purple text-white shadow">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3">
+        <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-4 px-4 py-2.5">
           <Link to="/" className="flex items-baseline gap-3">
             <span className="text-lg font-bold tracking-tight">IPMS-SEP</span>
             <span className="hidden text-sm text-white/85 lg:inline">
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <UserMenu />
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>
+      <main className="mx-auto max-w-screen-2xl px-4 py-4">{children}</main>
     </div>
   );
 }

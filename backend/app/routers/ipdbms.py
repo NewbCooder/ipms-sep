@@ -15,6 +15,8 @@ from ..deps import CHECKED_PER_RECORD, CurrentUser, DB, get_or_404, require
 from ..enums import ActionOwner, ActionStatus, AuditAction, MismatchSource, NoteSource
 from ..enums import Permission as P
 from ..ipdbms import ImportFileError, import_export, read_export
+from ..ipdbms.specs import build_template, import_specs
+from ..rules import ensure_declarations_stay_valid
 from ..models import (
     AuditLog,
     CorpMismatch,
@@ -53,6 +55,35 @@ async def import_ipdbms(db: DB, user: CurrentUser, file: UploadFile = File(...),
     if commit:
         db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
                         action=AuditAction.CREATE, field="ip_dbms",
+                        new_value=json.dumps({"file": file.filename, **report.as_dict()})))
+        db.commit()
+    return report.as_dict()
+
+
+@router.get("/import/specs/template.xlsx", dependencies=[require(P.STANDARDIZATION_EDIT)])
+def specs_template(db: DB):
+    """Every IP in the tool with its current release mappings, ready to fill in specs and clauses."""
+    content = build_template(db)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="IPMS-SEP_specs_and_clauses_{utcnow():%Y-%m-%d}.xlsx"'},
+    )
+
+
+@router.post("/import/specs", dependencies=[require(P.STANDARDIZATION_EDIT)], response_model=s.SpecsReportOut)
+async def import_specs_sheet(db: DB, user: CurrentUser, file: UploadFile = File(...), commit: bool = Form(False)):
+    """Specs and clauses for IPs already in the tool. Never creates inventions; never overwrites."""
+    content = await file.read(MAX_IMPORT_BYTES + 1)
+    if len(content) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 50 MB.")
+    try:
+        report = import_specs(db, content, commit=commit)
+    except ImportFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if commit:
+        db.add(AuditLog(timestamp=utcnow(), user_id=user.id, entity_type="Import", entity_id=0,
+                        action=AuditAction.CREATE, field="specs_and_clauses",
                         new_value=json.dumps({"file": file.filename, **report.as_dict()})))
         db.commit()
     return report.as_dict()
@@ -206,6 +237,8 @@ def accept_mismatch(mismatch_id: int, db: DB, user: CurrentUser):
         setattr(target, mismatch.attribute, _parse_value(column, mismatch.corporate_value))
     except ValueError as exc:
         raise HTTPException(status_code=409, detail="This value can't be applied automatically.") from exc
+    if isinstance(target, ReleaseMapping):
+        ensure_declarations_stay_valid(target.invention)
     mismatch.resolved = True
     mismatch.resolved_by_id = user.id
     mismatch.resolved_at = utcnow()

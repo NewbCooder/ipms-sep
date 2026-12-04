@@ -50,7 +50,8 @@ export function AttachmentsPanel({ inv }: { inv: InventionDetail }) {
     <Card title="Documents">
       <div className="space-y-4">
         <p className="text-xs text-neutral-500">
-          Development machine: upload made-up test documents only. PDF, Office files, images, text or ZIP, up to 25 MB.
+          PDF, Office files, images, text or ZIP, up to 25 MB. Claim charts can also be uploaded in step 3, next to
+          the release they belong to.
         </p>
 
         {!manage && (

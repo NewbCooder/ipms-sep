@@ -1,10 +1,63 @@
-import { useState } from "react";
-import { apiSend, downloadUrl } from "../../api/client";
+import { useRef, useState } from "react";
+import { apiSend, apiUpload, downloadUrl } from "../../api/client";
 import { useApiMutation, useChangeRequests, useReleases } from "../../api/hooks";
-import type { CandidateSEP, InventionDetail, MappingType, ReleaseMapping } from "../../api/types";
+import type { Attachment, CandidateSEP, InventionDetail, MappingType, ReleaseMapping } from "../../api/types";
+import { useAuth } from "../../auth";
 import { Button, ErrorText, Field, Select, TextArea, TextInput, orNull } from "../../components/form";
 import { Badge, Card, Empty, dash } from "../../components/ui";
 import { CANDIDATE_SEP_LABELS, CANDIDATE_SEP_VALUES, MAPPING_TYPE_LABELS } from "../../lib/labels";
+
+const CHART_FILES = ".xlsx,.xls,.docx,.doc,.pdf,.pptx,.ppt,.zip";
+
+/**
+ * "Upload claim chart…": stores the file with the invention's documents (tagged claim chart)
+ * and hands the new document to onUploaded.
+ */
+function ClaimChartUpload({
+  inv,
+  label = "Upload claim chart…",
+  onUploaded,
+}: {
+  inv: InventionDetail;
+  label?: string;
+  onUploaded: (attachment: Attachment) => Promise<unknown> | void;
+}) {
+  const { can } = useAuth();
+  const input = useRef<HTMLInputElement>(null);
+  const upload = useApiMutation(async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("kind", "claim_chart");
+    const attachment = await apiUpload<Attachment>(`/api/inventions/${inv.id}/attachments`, form);
+    await onUploaded(attachment);
+    return attachment;
+  });
+  if (!can("documents.manage")) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <input
+        ref={input}
+        type="file"
+        accept={CHART_FILES}
+        className="sr-only"
+        aria-label={`${label} (${inv.irn_display})`}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) upload.mutate(file);
+          e.target.value = "";
+        }}
+      />
+      <Button size="sm" disabled={upload.isPending} onClick={() => input.current?.click()}>
+        {upload.isPending ? "Uploading…" : label}
+      </Button>
+      {upload.error && (
+        <span role="alert" className="text-xs text-red-700">
+          {upload.error.message}
+        </span>
+      )}
+    </span>
+  );
+}
 
 interface MappingForm {
   release_id: string;
@@ -127,7 +180,17 @@ function MappingEditor({
         <Field label="Clause" htmlFor={`${id}-clause`}>
           <TextInput id={`${id}-clause`} value={form.clause} onChange={(e) => set("clause", e.target.value)} />
         </Field>
-        <Field label="Claim chart file" htmlFor={`${id}-chart`} hint={inv.attachments.length ? undefined : "Upload it under Documents in step 1."}>
+        <Field
+          label="Claim chart file"
+          htmlFor={`${id}-chart`}
+          hint={
+            <ClaimChartUpload
+              inv={inv}
+              label="Upload a new claim chart…"
+              onUploaded={(a) => set("claim_chart_attachment_id", String(a.id))}
+            />
+          }
+        >
           <Select id={`${id}-chart`} value={form.claim_chart_attachment_id}
             onChange={(e) => set("claim_chart_attachment_id", e.target.value)}>
             <option value="">—</option>
@@ -136,6 +199,9 @@ function MappingEditor({
                 {a.filename}
               </option>
             ))}
+            {form.claim_chart_attachment_id && !charts.some((a) => String(a.id) === form.claim_chart_attachment_id) && (
+              <option value={form.claim_chart_attachment_id}>Uploaded file</option>
+            )}
           </Select>
         </Field>
         <Field label="Claim chart reference (link or location)" htmlFor={`${id}-chart-ref`} className="md:col-span-2">
@@ -161,6 +227,9 @@ function MappingEditor({
 export function SepStep({ inv }: { inv: InventionDetail }) {
   const [editing, setEditing] = useState<number | "new" | null>(inv.release_mappings.length ? null : "new");
   const remove = useApiMutation((id: number) => apiSend("DELETE", `/api/release-mappings/${id}`));
+  const attach = useApiMutation((v: { mappingId: number; attachmentId: number }) =>
+    apiSend("PATCH", `/api/release-mappings/${v.mappingId}`, { claim_chart_attachment_id: v.attachmentId }),
+  );
   const fileName = (id: number | null) => inv.attachments.find((a) => a.id === id)?.filename;
 
   return (
@@ -212,7 +281,12 @@ export function SepStep({ inv }: { inv: InventionDetail }) {
                   )}
                   {m.assessment_notes && <div className="text-neutral-600">{m.assessment_notes}</div>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-start gap-2">
+                  <ClaimChartUpload
+                    inv={inv}
+                    label={m.claim_chart_attachment_id ? "Replace claim chart…" : "Upload claim chart…"}
+                    onUploaded={(a) => attach.mutateAsync({ mappingId: m.id, attachmentId: a.id })}
+                  />
                   <Button size="sm" onClick={() => setEditing(m.id)} disabled={editing !== null}>
                     Edit
                   </Button>

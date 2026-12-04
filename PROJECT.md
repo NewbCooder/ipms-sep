@@ -95,6 +95,21 @@ Forms show Title and Internal Reference Number as separate, labelled fields.
   all ended = abandoned > subsequent filing > first filing); for existing
   inventions a different suggestion is flagged, not applied.
 
+## Specs & clauses import (Excel)
+- Import page, tab "Specs & clauses" (permission: Edit Standardization).
+  "Download template" lists every IP in the portal with its current release
+  mappings; fill in release, TS, version, clause (optional: mapping type,
+  candidate SEP, claim chart reference, notes) and upload it.
+- Only IPs already in the portal are updated (matched on IRN, else family or
+  internal file number); other rows are listed and skipped, never created.
+- Mapping matched on release + TS number; new ones added, empty fields
+  filled, different values flagged for review (same rules as IP DBMS).
+- Own sheets work if headers are recognisable (backend/app/ipdbms/specs.py).
+
+## Claim charts
+- Uploaded in step 3 (Standardization & SEP assessment) next to the release
+  they belong to; stored with the documents, tagged "claim chart".
+
 ## Notes and action items
 - IP DBMS tasks become dated notes on their filing ("name / date / remark").
 - Rules in backend/app/reference/action_rules.py: informational tasks are

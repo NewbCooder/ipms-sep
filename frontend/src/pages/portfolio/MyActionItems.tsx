@@ -6,7 +6,7 @@ import { useMe } from "../../auth";
 import { ActionControls } from "../../components/notes";
 import { formatDate } from "../../lib/labels";
 
-const PAGE = 8;
+const PAGE = 5;
 
 function ItemList({ items, inventors }: { items: ActionItem[]; inventors: string[] }) {
   const [all, setAll] = useState(false);
@@ -16,7 +16,7 @@ function ItemList({ items, inventors }: { items: ActionItem[]; inventors: string
     <>
       <ul className="divide-y divide-neutral-100">
         {shown.map((n) => (
-          <li key={n.id} className="flex flex-wrap items-start justify-between gap-2 border-l-4 border-brand py-2 pl-3">
+          <li key={n.id} className="flex flex-wrap items-start justify-between gap-2 border-l-4 border-brand py-1 pl-2">
             <div className="min-w-0 flex-1 text-sm">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-xs text-neutral-500">{formatDate(n.note_date)}</span>
@@ -55,12 +55,13 @@ export function MyActionItems() {
   if (!inventor.length && !ip_team.length) return null;
   return (
     <section aria-label="My action items" className="rounded-lg border border-neutral-200 bg-white shadow-sm">
-      <header className="border-b border-neutral-200 px-5 py-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-600">
+      <details open>
+      <summary className="cursor-pointer px-4 py-2">
+        <h2 className="inline text-sm font-semibold uppercase tracking-wide text-neutral-600">
           My action items ({inventor.length + ip_team.length})
         </h2>
-      </header>
-      <div className={`grid gap-6 p-5 ${is_ip_team && inventor.length ? "lg:grid-cols-2" : ""}`}>
+      </summary>
+      <div className={`grid gap-4 border-t border-neutral-200 px-4 py-3 ${is_ip_team && inventor.length ? "lg:grid-cols-2" : ""}`}>
         {inventor.length > 0 && (
           <div>
             <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-neutral-500">
@@ -78,6 +79,7 @@ export function MyActionItems() {
           </div>
         )}
       </div>
+      </details>
     </section>
   );
 }

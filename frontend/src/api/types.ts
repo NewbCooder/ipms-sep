@@ -304,3 +304,15 @@ export interface AuditEntry {
   old_value: string | null;
   new_value: string | null;
 }
+
+export interface SpecsReport {
+  rows_read: number;
+  rows_matched: number;
+  mappings_added: number;
+  fields_filled: number;
+  differences_flagged: number;
+  unchanged_rows: number;
+  not_in_portal: string[];
+  warnings: string[];
+  committed: boolean;
+}

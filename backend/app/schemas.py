@@ -591,3 +591,15 @@ class ImportReportOut(BaseModel):
     unchanged_filings: int
     warnings: list[str]
     committed: bool
+
+
+class SpecsReportOut(BaseModel):
+    rows_read: int
+    rows_matched: int
+    mappings_added: int
+    fields_filled: int
+    differences_flagged: int
+    unchanged_rows: int
+    not_in_portal: list[str]
+    warnings: list[str]
+    committed: bool

@@ -217,10 +217,32 @@ describe("Import from IP DBMS", () => {
     expect(commits).toEqual(["false", "true"]);
   });
 
+  it("imports a specs & clauses sheet from its own tab", async () => {
+    const report = {
+      rows_read: 3, rows_matched: 2, mappings_added: 1, fields_filled: 2, differences_flagged: 0, unchanged_rows: 0,
+      not_in_portal: ["Row 4: XX-UNKNOWN"], warnings: [], committed: false,
+    };
+    const { calls } = mockBackend({ "POST /api/import/specs": report });
+    renderApp("/import");
+    await userEvent.click(await screen.findByRole("tab", { name: "Specs & clauses" }));
+    expect(screen.getByRole("button", { name: /Download template/ })).toBeInTheDocument();
+    await userEvent.upload(screen.getByLabelText("Specs and clauses sheet"), new File(["x"], "specs.xlsx"));
+    await userEvent.click(screen.getByRole("button", { name: "Preview changes" }));
+    expect(await screen.findByText("New release / spec mappings")).toBeInTheDocument();
+    expect(screen.getByText("Not in the portal, skipped (1)")).toBeInTheDocument();
+    expect(calls.some((u) => u.pathname === "/api/import/specs")).toBe(true);
+  });
+
+  it("shows the portfolio Import button to people allowed to import", async () => {
+    mockBackend();
+    renderApp("/");
+    expect(await screen.findByRole("link", { name: "Import" })).toBeInTheDocument();
+  });
+
   it("is offered only to people allowed to import", async () => {
     mockBackend({ "/api/me": meAs(["export"]) });
     renderApp("/");
     await screen.findByText("Dummy: Fast beam recovery signalling");
-    expect(screen.queryByRole("link", { name: "Import from IP DBMS" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Import" })).not.toBeInTheDocument();
   });
 });

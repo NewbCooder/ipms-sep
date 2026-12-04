@@ -263,3 +263,86 @@ def test_additional_reference_and_inventors_are_editable(client):
     assert inv["additional_reference"] == "NTU REF: 1" and inv["inventors"] == ["Doe, Jane"]
     found = client.get("/api/inventions", params={"q": "NTU"}).json()
     assert [i["id"] for i in found] == [inv["id"]]
+
+
+# --- Specs and clauses sheet -----------------------------------------------------------------
+
+
+def _template(client):
+    from openpyxl import load_workbook
+    resp = client.get("/api/import/specs/template.xlsx")
+    assert resp.status_code == 200, resp.text
+    return load_workbook(BytesIO(resp.content))
+
+
+def _save(wb) -> bytes:
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def specs_upload(client, content: bytes, commit: bool):
+    return client.post("/api/import/specs", files={"file": ("specs.xlsx", content)},
+                       data={"commit": "true" if commit else "false"})
+
+
+def test_specs_template_mirrors_the_ips_in_the_portal(client):
+    upload(client, workbook(row(), row(**SECOND)), commit=True)
+    client.post("/api/inventions", json={"title": "Manual idea"})
+    ws = _template(client)["Specs and clauses"]
+    rows = [[c.value for c in r] for r in ws.iter_rows(min_row=2)]
+    assert [r[0] for r in rows] == ["2030E00001 DE", "IRN-PENDING-00002"]
+    assert rows[0][3:5] == ["Rel-18", None]  # the imported release, no TS yet
+
+
+def test_specs_upload_fills_existing_ips_only_and_never_overwrites(client):
+    upload(client, workbook(row(), row(**SECOND)), commit=True)
+    wb = _template(client)
+    ws = wb["Specs and clauses"]
+    ws["E2"], ws["F2"], ws["G2"], ws["H2"] = "38.331", "18.2.0", "5.3.10", "Full"
+    ws.append(["2030E00001 DE", None, None, "Rel-19", "38.300", None, "16.12", "Partial", "Under evaluation"])
+    ws.append(["2099E99999 XX", None, None, "Rel-18", "38.331", None, "1.1"])  # not in the portal
+    content = _save(wb)
+
+    preview = specs_upload(client, content, commit=False).json()
+    assert (preview["mappings_added"], preview["committed"]) == (1, False)
+    assert preview["not_in_portal"] == ["Row 4: 2099E99999 XX"]
+    assert only_invention(client)["release_mappings"][0]["ts_number"] is None  # preview saved nothing
+
+    report = specs_upload(client, content, commit=True).json()
+    assert (report["mappings_added"], report["fields_filled"], report["differences_flagged"]) == (1, 4, 0)
+    mappings = {m["release"]["code"]: m for m in only_invention(client)["release_mappings"]}
+    assert (mappings["Rel-18"]["ts_number"], mappings["Rel-18"]["clause"], mappings["Rel-18"]["mapping_type"]) == (
+        "38.331", "5.3.10", "full")
+    assert (mappings["Rel-19"]["ts_number"], mappings["Rel-19"]["candidate_sep"]) == ("38.300", "under_evaluation")
+    assert len(client.get("/api/inventions").json()) == 1  # nothing created
+
+    # Same file again: nothing new. A different clause: flagged, not overwritten.
+    again = specs_upload(client, content, commit=True).json()
+    assert (again["mappings_added"], again["fields_filled"], again["differences_flagged"]) == (0, 0, 0)
+    ws["G2"] = "5.3.11"
+    changed = specs_upload(client, _save(wb), commit=True).json()
+    assert changed["differences_flagged"] == 1
+    inv = only_invention(client)
+    assert {m["release"]["code"]: m["clause"] for m in inv["release_mappings"]}["Rel-18"] == "5.3.10"
+    flagged = next(m for m in inv["open_mismatches"] if m["field"] == "Rel-18 · Clause")
+    assert client.post(f"/api/mismatches/{flagged['id']}/accept").status_code == 200
+    assert {m["release"]["code"]: m["clause"] for m in only_invention(client)["release_mappings"]}["Rel-18"] == "5.3.11"
+
+
+def test_specs_sheet_with_own_headers(client):
+    upload(client, workbook(row()), commit=True)
+    wb = Workbook()
+    wb.active.append(["IRN", "3GPP Release", "Specification", "Section"])
+    wb.active.append(["2030e00001  de", "Release 17", "38.321", "5.4"])
+    report = specs_upload(client, _save(wb), commit=True).json()
+    assert report["mappings_added"] == 1, report
+
+
+def test_specs_import_needs_permission_and_a_key_column(client, user_as):
+    viewer = user_as("Viewer")
+    assert viewer.get("/api/import/specs/template.xlsx").status_code == 403
+    wb = Workbook()
+    wb.active.append(["Release", "Clause"])
+    resp = specs_upload(client, _save(wb), commit=False)
+    assert resp.status_code == 422 and "Internal Reference Number" in resp.json()["detail"]

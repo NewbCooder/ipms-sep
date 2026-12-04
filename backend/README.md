@@ -73,4 +73,5 @@ Edit `app/models.py`, then:
 | `app/routers/admin.py`, `app/admin.py` | Admin API; admin command line |
 | `app/routers/` | API endpoints |
 | `app/ipdbms/` | IP DBMS Excel import (parse, then add-only / flag differences) |
+| `app/ipdbms/specs.py` | Specs & clauses sheet: template of all IPs, and its import |
 | `app/reference/action_rules.py` | Which IP DBMS tasks are action items, and for whom |
