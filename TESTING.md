@@ -81,7 +81,8 @@ Each test copy is separate: a password is reset on the copy where the account li
 With Git: run `git pull` in the tool's folder, then start IPMS-SEP as usual.
 Without Git: download the new ZIP and replace the folder (your test data is in
 `backend\ipms_sep.db`; keep that file if you want to keep it). After an update,
-importing the newest IP DBMS export adds only what is new.
+importing the newest IP DBMS export adds only what is new. If IPMS-SEP was still running
+during the update, starting it again restarts its server with the new version.
 
 ## If something goes wrong
 

@@ -59,6 +59,33 @@ function Test-Server {
     }
 }
 
+function Get-StaleServer {
+    # Process ids of the running server if it is this copy's own (started from its .venv)
+    # and older than the code on disk; otherwise nothing.
+    try {
+        $health = Invoke-RestMethod -Uri "$Url/api/health" -TimeoutSec 2
+        $procId = if ($health.pid) { [int]$health.pid } else {
+            # Servers from before this check don't report their process id: find it by port.
+            (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess
+        }
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction Stop
+        # The venv's python.exe starts the real interpreter as a child: check both.
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($proc.ParentProcessId)" -ErrorAction SilentlyContinue
+        $venvDir = (Resolve-Path $Venv).Path + '\'
+        $ids = @()
+        if ($proc.ExecutablePath -and $proc.ExecutablePath.StartsWith($venvDir, 'OrdinalIgnoreCase')) { $ids += $proc.ProcessId }
+        elseif ($parent -and $parent.ExecutablePath -and $parent.ExecutablePath.StartsWith($venvDir, 'OrdinalIgnoreCase')) {
+            $ids += $proc.ProcessId, $parent.ProcessId
+        }
+        if (-not $ids) { return $null }
+        $started = (Get-Process -Id $procId -ErrorAction Stop).StartTime
+        $newest = Get-ChildItem -Path (Join-Path $Backend 'app'), (Join-Path $Backend 'alembic') -Recurse -File -Filter '*.py' |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($newest -and $newest.LastWriteTime -gt $started) { return $ids }
+    } catch { }
+    return $null
+}
+
 function Find-Python {
     # Python 3.12 or newer. Tries the py launcher first, then python on PATH.
     $candidates = @(
@@ -145,8 +172,18 @@ if (-not (Test-Path $UiIndex)) {
 
 $server = $null
 if (Test-Server) {
-    Say 'IPMS-SEP server is already running.'
-} else {
+    # A server left running from before an update (git pull, new ZIP) would serve the new
+    # screens with the old code. If it is this copy's own server and the code is newer, restart it.
+    $old = Get-StaleServer
+    if ($old) {
+        Say 'A new version was installed: restarting the IPMS-SEP server...'
+        Stop-Process -Id $old -Force -ErrorAction SilentlyContinue
+        for ($i = 0; $i -lt 20 -and (Test-Server); $i++) { Start-Sleep -Milliseconds 250 }
+    } else {
+        Say 'IPMS-SEP server is already running.'
+    }
+}
+if (-not (Test-Server)) {
     # 1. Python environment (first run, or after requirements change)
     if (-not (Test-Path $VenvPy)) {
         $python = Find-Python

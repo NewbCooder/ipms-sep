@@ -1,6 +1,8 @@
 """Releases, users, the signed-in user, corporate IPMS lookup and mismatch review.
 (The full audit log is in the admin area.)"""
 
+import os
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
@@ -15,7 +17,8 @@ router = APIRouter(prefix="/api", tags=["reference"])
 
 @router.get("/health")
 def health():
-    return {"status": "ok"}
+    # The process id lets the desktop launcher restart a server started before an update.
+    return {"status": "ok", "pid": os.getpid()}
 
 
 @router.get("/releases", response_model=list[s.ReleaseOut])

@@ -31,7 +31,7 @@ def test_api_paths_are_never_the_ui(client, ui):
     resp = client.get("/api/does-not-exist")
     assert resp.status_code == 404
     assert resp.headers["content-type"].startswith("application/json")
-    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/api/health").json()["status"] == "ok"
 
 
 def test_cannot_read_files_outside_the_ui_folder(client, ui):

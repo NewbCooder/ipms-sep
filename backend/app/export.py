@@ -48,6 +48,7 @@ LABELS = {
     "open": "Open",
     "done": "Done",
     "ip_dbms": "IP DBMS",
+    "wct_portfolio": "WCT portfolio",
     "manual": "Entered in this tool",
 }
 
